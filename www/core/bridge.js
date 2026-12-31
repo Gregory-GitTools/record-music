@@ -1,0 +1,58 @@
+// Связь с телефоном (window.RM — Bridge.java): что играет в YouTube Music (или другом плеере), кнопки плеера,
+// настройки (одни на окно приложения и текст поверх экрана). В обычном браузере — демо-плеер (для проверки)
+const native = window.RM;
+export const isApp = !!native;
+
+const subs = { state: [], settings: [], translated: [] };
+// телефон присылает: rmPush("state" | "settings" | "translated", данные)
+window.rmPush = (kind, data) => subs[kind]?.forEach((f) => f(data));
+export const on = (kind, f) => subs[kind].push(f);
+
+export const DEFAULTS = {
+  show: true, // текст поверх экрана
+  size: 26, // строка песни, px; перевод — 0.72 от неё
+  place: "bottom", // bottom | middle | top
+  tr: true, // перевод под строкой
+  to: "ru",
+  shade: true, // тёмная подложка под текстом
+  pin: null, // { title, artist, duration } — текст этой песни, пока играет −1 (минусовка)
+  shift: {}, // сдвиг текста по песням, с: { "artist|title": 0.5 }
+  from: {}, // язык песни, выбранный вручную: { "artist|title": "es" }
+};
+
+// ---- демо-плеер: песня идёт по часам ----
+const demo = {
+  st: { app: "demo", title: "Yesterday", artist: "The Beatles", duration: 125000, playing: true, pos: 0, at: Date.now(), speed: 1, access: true },
+  now() { const s = this.st; return s.playing ? s.pos + (Date.now() - s.at) * s.speed : s.pos; },
+  control(what, ms) {
+    const s = this.st;
+    s.pos = what === "seek" ? ms : this.now();
+    s.at = Date.now();
+    if (what === "toggle") s.playing = !s.playing;
+    if (what === "next" || what === "prev") s.pos = 0;
+    setTimeout(() => window.rmPush("state", { ...s }), 50);
+  },
+};
+
+export const state = () => (native ? JSON.parse(native.state()) : { ...demo.st });
+// позиция песни сейчас, мс — по последнему состоянию
+export const position = (st) => (st?.playing ? st.pos + (Date.now() - st.at) * (st.speed || 1) : st?.pos || 0);
+export const control = (what, ms = 0) => (native ? native.control(what, ms) : demo.control(what, ms));
+
+export function settings() {
+  let s = {};
+  try { s = JSON.parse(native ? native.getSettings() || "{}" : localStorage.getItem("rm-settings") || "{}"); } catch { /* испорчены — по умолчанию */ }
+  return { ...DEFAULTS, ...s };
+}
+export function setSettings(patch) {
+  const s = { ...settings(), ...patch };
+  if (native) native.setSettings(JSON.stringify(s)); // телефон разошлёт всем окнам
+  else { localStorage.setItem("rm-settings", JSON.stringify(s)); window.rmPush("settings", s); }
+  return s;
+}
+
+// перевод готов и сохранён — другие окна берут его из памяти, а не переводят заново
+export const translated = (key) => (native ? native.translated(key) : window.rmPush("translated", key));
+
+// телефон: доступ к музыке (уведомления), окно поверх экрана, поиск в YouTube Music
+export const call = (name, ...args) => (native?.[name] ? native[name](...args) : null);

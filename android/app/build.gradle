@@ -1,0 +1,46 @@
+plugins {
+    id "com.android.application"
+}
+
+// подпись выпуска — тем же ключом, что Atlas (C:/Users/Gregory/Android/keys, вне репозитория)
+def keyProps = new Properties()
+def keyFile = rootProject.file("keystore.properties")
+if (keyFile.exists()) keyFile.withInputStream { keyProps.load(it) }
+
+android {
+    namespace = "io.github.gregorygittools.recordmusic"
+    compileSdk = 36
+    defaultConfig {
+        applicationId "io.github.gregorygittools.recordmusic"
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName "1.0"
+    }
+    signingConfigs {
+        release {
+            if (keyProps.storeFile) {
+                storeFile file(keyProps.storeFile)
+                storePassword keyProps.storePassword
+                keyAlias keyProps.keyAlias
+                keyPassword keyProps.keyPassword
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig keyProps.storeFile ? signingConfigs.release : null
+            minifyEnabled false
+        }
+    }
+    // страницы приложения — общая папка www (её же проверяет tools/test.mjs в браузере)
+    sourceSets { main { assets.srcDirs = ["../../www"] } }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "androidx.webkit:webkit:1.14.0"
+}

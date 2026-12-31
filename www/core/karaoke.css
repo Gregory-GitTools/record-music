@@ -1,0 +1,63 @@
+/* Караоке — одно на окно приложения и на текст поверх экрана. Слово: белое, спетая часть — цветом --sung
+   (копия слова поверх, обрезанная по --p); обводка тенью — читается и на светлом кадре видео */
+:root {
+  --sung: #6aa9ff; /* акцент Atlas (ночь) */
+  --unsung: #fff;
+  --tr-color: #d6d6de;
+  --outline: 0 0 2px #000, 0 0 3px #000, 1px 1px 3px rgba(0, 0, 0, 0.9);
+  --size: 26px; /* строка песни (настройка «Размер»); перевод — 0.72 от неё */
+}
+
+.line .o {
+  font-size: var(--size);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--unsung);
+  text-shadow: var(--outline);
+}
+
+/* само слово только держит место; видны две половинки: спетая слева (::after) и ещё не спетая справа (::before) —
+   друг под другом их нет, иначе белое слово светит каймой из-под цветного */
+.w {
+  position: relative;
+  white-space: nowrap;
+  color: transparent;
+  text-shadow: none;
+}
+
+.w::before,
+.w::after {
+  content: attr(data-w);
+  position: absolute;
+  left: 0;
+  top: 0;
+  text-shadow: var(--outline);
+  pointer-events: none;
+}
+
+.w::before {
+  color: var(--unsung);
+  clip-path: inset(-30% -10% -30% var(--p, 0%));
+}
+
+.w::after {
+  color: var(--sung);
+  clip-path: inset(-30% calc(100% - var(--p, 0%)) -30% -10%);
+}
+
+.line .tr {
+  font-size: calc(var(--size) * 0.72);
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--tr-color);
+  text-shadow: var(--outline);
+  margin-top: 2px;
+}
+
+.line .tr:empty {
+  display: none;
+}
+
+.no-tr .line .tr {
+  display: none;
+}

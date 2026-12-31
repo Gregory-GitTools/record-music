@@ -1,0 +1,51 @@
+package io.github.gregorygittools.recordmusic;
+
+import android.app.Activity;
+import android.graphics.Color;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.view.WindowInsets;
+import android.webkit.WebView;
+
+/** Окно приложения: www/index.html во весь экран, под системными строками */
+public class MainActivity extends Activity {
+    private WebView web;
+
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        web = Web.make(this, "index.html", new Bridge(this));
+        web.setBackgroundColor(Color.parseColor("#1b1b1f"));
+        web.setOnApplyWindowInsetsListener((v, ins) -> {
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets b = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                v.setPadding(b.left, b.top, b.right, b.bottom);
+            } else {
+                v.setPadding(ins.getSystemWindowInsetLeft(), ins.getSystemWindowInsetTop(), ins.getSystemWindowInsetRight(), ins.getSystemWindowInsetBottom());
+            }
+            return WindowInsets.CONSUMED;
+        });
+        setContentView(web);
+        Hub.get(this).connect();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // вернулся из настроек: доступ к музыке выдан — подключиться; окно поверх экрана разрешено — включить
+        Hub.get(this).connect();
+        if (Bridge.wantOverlay && Settings.canDrawOverlays(this)) Bridge.startOverlay(this);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (web.canGoBack()) web.goBack(); else super.onBackPressed();
+    }
+
+    @Override
+    protected void onDestroy() {
+        Web.drop(web);
+        super.onDestroy();
+    }
+}

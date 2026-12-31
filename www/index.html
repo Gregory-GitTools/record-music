@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b1b1f">
+  <title>Record Music</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="core/style.css">
+  <link rel="stylesheet" href="core/karaoke.css">
+</head>
+<body>
+  <header class="top">
+    <div class="now">
+      <div class="now-title" id="title"></div>
+      <div class="now-artist" id="artist"></div>
+    </div>
+    <button class="btn" id="settings-btn" title="Настройки"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.46.46 0 0 0-.12-.61zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2"/></svg></button>
+  </header>
+
+  <div class="state" id="state"></div>
+
+  <div class="gate" id="gate" hidden>
+    <img src="icon.svg" alt="">
+    <button class="wide" id="access">Доступ к музыке</button>
+  </div>
+  <div class="gate" id="idle" hidden>
+    <img src="icon.svg" alt="">
+    <button class="wide" id="open-player">Открыть YouTube Music</button>
+  </div>
+
+  <main class="lyrics" id="lyrics"></main>
+
+  <footer class="bottom">
+    <div class="bar">
+      <span class="time" id="t-now">0:00</span>
+      <div class="track" id="track"><div class="fill" id="fill"></div></div>
+      <span class="time" id="t-all">0:00</span>
+    </div>
+    <div class="controls">
+      <button class="btn minus" id="minus" title="Минусовка этой песни">−1</button>
+      <button class="btn" id="prev" title="Предыдущая"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
+      <button class="btn big" id="play" title="Играть / пауза"><svg viewBox="0 0 24 24"><path id="play-icon" d="M8 5v14l11-7z"/></svg></button>
+      <button class="btn" id="next" title="Следующая"><svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6zM16 6v12h2V6z"/></svg></button>
+      <button class="btn" id="overlay" title="Текст поверх экрана"><svg viewBox="0 0 24 24"><path d="M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2m0 14H3V5h18zM5 13h9v2H5zm0-3h14v2H5z"/></svg></button>
+    </div>
+  </footer>
+
+  <div class="sheet" id="sheet" hidden>
+    <div class="sheet-head"><span>Текст</span><button class="btn" id="sheet-close" title="Закрыть"><svg viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button></div>
+    <div class="opt"><span>Поверх экрана</span><span class="chips"><button class="chip" data-show="1">Показывать</button><button class="chip" data-show="0">Нет</button></span></div>
+    <div class="opt"><span>Размер</span><span class="step"><button class="btn small" id="size-minus">−</button><b id="size"></b><button class="btn small" id="size-plus">+</button></span></div>
+    <div class="opt"><span>Место</span><span class="chips"><button class="chip" data-place="top">Верх</button><button class="chip" data-place="middle">Центр</button><button class="chip" data-place="bottom">Низ</button></span></div>
+    <div class="opt"><span>Подложка</span><span class="chips"><button class="chip" data-shade="1">Тёмная</button><button class="chip" data-shade="0">Нет</button></span></div>
+    <div class="opt"><span>Перевод</span><span class="chips"><button class="chip" data-tr="1">Да</button><button class="chip" data-tr="0">Нет</button></span></div>
+    <div class="opt"><span>Язык песни</span><select id="from"></select></div>
+    <div class="opt"><span>Перевод на</span><select id="to"></select></div>
+    <div class="opt"><span>Сдвиг текста</span><span class="step"><button class="btn small" id="shift-minus">−</button><b id="shift"></b><button class="btn small" id="shift-plus">+</button></span></div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+  <script type="module" src="core/app.js"></script>
+</body>
+</html>

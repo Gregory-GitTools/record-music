@@ -1,0 +1,73 @@
+// Текст песни из LRCLIB (lrclib.net — открытая база, без ключа): синхронный (LRC, строки со временем)
+// или простой. Название и исполнитель — из видео YouTube, их чистим от «(Official Video)», «VEVO», « - Topic»
+const API = "https://lrclib.net/api/";
+
+const JUNK = /\s*[([](?:official|music|lyric|lyrics|audio|video|visualizer|hd|hq|4k|remaster|remastered|live|clip|видео|клип)[^)\]]*[)\]]/gi;
+const FEAT = /\s*[([]?\s*(?:feat\.?|ft\.?|featuring)\s[^)\]]*[)\]]?/gi;
+
+// { title, artist } из данных видео: «Artist - Song (Official Video)» / автор «Artist - Topic»
+export function songOf(video) {
+  let title = String(video.title || "");
+  let artist = String(video.author || "").replace(/\s*-\s*Topic$/i, "").replace(/VEVO$/i, "").replace(/\s*Official$/i, "").trim();
+  const dash = title.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+  if (dash) { artist = dash[1].trim(); title = dash[2]; }
+  title = title.replace(JUNK, "").replace(FEAT, "").replace(/\s*\|.*$/, "").replace(/["“”]/g, "").trim();
+  artist = artist.replace(FEAT, "").split(/\s+(?:x|×|&)\s+|\s*,\s*/)[0].trim();
+  return { title, artist };
+}
+
+const sec = (m, s) => Number(m) * 60 + Number(String(s).replace(":", "."));
+
+// "[01:02.50] текст" → [{ t: 62.5, text, words }]; строки без времени — null (текст не синхронный).
+// Время слов (расширенный LRC: «<01:02.50> слово <01:03.10> слово») — в words: [{ t, w }], иначе words = null
+export function parseLrc(lrc) {
+  const out = [];
+  for (const row of String(lrc || "").split(/\r?\n/)) {
+    const stamps = [...row.matchAll(/\[(\d+):(\d+(?:[.:]\d+)?)\]/g)];
+    if (!stamps.length) continue;
+    const body = row.replace(/\[[^\]]*\]/g, "");
+    let words = null;
+    if (/<\d+:\d+/.test(body)) {
+      words = [];
+      for (const m of body.matchAll(/<(\d+):(\d+(?:[.:]\d+)?)>([^<]*)/g)) {
+        for (const w of m[3].trim().split(/\s+/).filter(Boolean)) words.push({ t: sec(m[1], m[2]), w });
+      }
+      if (!words.length) words = null;
+    }
+    const text = body.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+    for (const s of stamps) out.push({ t: sec(s[1], s[2]), text, words });
+  }
+  return out.length ? out.sort((a, b) => a.t - b.t) : null;
+}
+
+const norm = (s) => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+// лучший из найденных: синхронный, длина ближе к видео, название совпадает
+function pick(list, song, duration) {
+  const score = (r) => {
+    let s = 0;
+    if (r.syncedLyrics) s += 100;
+    else if (!r.plainLyrics) s -= 1000;
+    if (duration && r.duration) s -= Math.min(60, Math.abs(r.duration - duration) * 3);
+    if (norm(r.trackName) === norm(song.title)) s += 30;
+    if (norm(r.artistName).includes(norm(song.artist)) || norm(song.artist).includes(norm(r.artistName))) s += 20;
+    return s;
+  };
+  const best = list.map((r) => [r, score(r)]).sort((a, b) => b[1] - a[1])[0];
+  return best && best[1] > -100 ? best[0] : null;
+}
+
+const ask = (path, params) => fetch(API + path + "?" + new URLSearchParams(params)).then((r) => (r.ok ? r.json() : [])).catch(() => []);
+
+// → { lines: [{t, text}] | null, plain: "..." | "", song } или null — текста нет
+export async function findLyrics(video, duration) {
+  const song = songOf(video);
+  if (!song.title) return null;
+  let found = null;
+  if (song.artist) found = pick(await ask("search", { track_name: song.title, artist_name: song.artist }), song, duration);
+  if (!found) found = pick(await ask("search", { q: `${song.artist} ${song.title}`.trim() }), song, duration);
+  if (!found) found = pick(await ask("search", { q: song.title }), song, duration);
+  if (!found) return null;
+  if (found.instrumental) return { lines: null, plain: "", instrumental: true, song };
+  return { lines: parseLrc(found.syncedLyrics), plain: found.plainLyrics || "", song: { title: found.trackName, artist: found.artistName } };
+}

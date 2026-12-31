@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="core/karaoke.css">
+  <style>
+    /* окно поверх экрана — прозрачное, касания проходят сквозь него (OverlayService) */
+    html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; font-family: "Poppins", system-ui, sans-serif; }
+    #box {
+      position: fixed; left: 50%; transform: translateX(-50%);
+      width: max-content; max-width: calc(100vw - 24px);
+      padding: 8px 16px; border-radius: 10px; text-align: center;
+      transition: opacity 0.3s;
+    }
+    #box.shade { background: rgba(0, 0, 0, 0.45); }
+    #box.off { opacity: 0; }
+    body.bottom #box { bottom: 9vh; }
+    body.middle #box { top: 50%; transform: translate(-50%, -50%); }
+    body.top #box { top: 7vh; }
+    .nxt .o { font-size: calc(var(--size) * 0.7); opacity: 0.75; }
+    .nxt .tr { display: none; }
+    .cur, .nxt { min-height: 1px; }
+  </style>
+</head>
+<body class="bottom">
+  <div id="box" class="off"><div class="cur" id="cur"></div><div class="nxt" id="nxt"></div></div>
+  <script type="module">
+    import { createSong } from "./core/song.js";
+    import { lineEl, paint } from "./core/karaoke.js";
+
+    const box = document.getElementById("box"), cur = document.getElementById("cur"), nxt = document.getElementById("nxt");
+    let shown = -2, trs = null, el = null;
+
+    // переводит текст поверх экрана — окно приложения в это время берёт готовый перевод из памяти
+    const song = createSong({ onChange: () => { shown = -2; look(); } });
+
+    function look() {
+      const s = song.set;
+      document.body.className = s.place;
+      document.documentElement.style.setProperty("--size", s.size + "px");
+      box.classList.toggle("shade", s.shade);
+      box.classList.toggle("no-tr", !s.tr);
+    }
+
+    function frame() {
+      const ok = song.set.show && song.lines && song.st?.title;
+      if (!ok) { box.classList.add("off"); shown = -2; return setTimeout(() => requestAnimationFrame(frame), 300); }
+      const now = song.now();
+      let i = song.index(now);
+      // проигрыш: строка давно спета — показываем следующую (ещё не закрашенную)
+      if (i >= 0 && now > song.lines[i].end + 2 && song.lines[i + 1]) i++;
+      const first = i < 0 ? 0 : i;
+      if (first !== shown || trs !== song.tr) {
+        shown = first; trs = song.tr;
+        el = lineEl(song.lines[first], song.tr[first]);
+        cur.replaceChildren(el);
+        const n = song.lines.slice(first + 1).find((l) => l.text);
+        nxt.replaceChildren(...(n ? [lineEl(n, "")] : []));
+      }
+      paint(el, song.lines[first], now);
+      // нет слов вокруг (вступление, длинный проигрыш) — подложка не висит пустой
+      box.classList.toggle("off", !song.lines[first].text);
+      requestAnimationFrame(frame);
+    }
+    look();
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

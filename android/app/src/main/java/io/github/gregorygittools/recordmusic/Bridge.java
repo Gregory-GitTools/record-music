@@ -1,0 +1,60 @@
+package io.github.gregorygittools.recordmusic;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+import android.webkit.JavascriptInterface;
+
+import org.json.JSONObject;
+
+/** window.RM для страниц (www/core/bridge.js) */
+final class Bridge {
+    private final Context ctx;
+    private final Hub hub;
+    /** включить текст поверх экрана, как только выдано разрешение (MainActivity.onResume) */
+    static volatile boolean wantOverlay;
+
+    Bridge(Context ctx) {
+        this.ctx = ctx;
+        hub = Hub.get(ctx);
+    }
+
+    @JavascriptInterface public String state() { return hub.state(); }
+    @JavascriptInterface public void control(String what, double ms) { hub.main.post(() -> hub.control(what, ms)); }
+    @JavascriptInterface public String getSettings() { return hub.settings(); }
+    @JavascriptInterface public void setSettings(String json) { hub.setSettings(json); }
+    @JavascriptInterface public void translated(String key) { hub.broadcast("translated", JSONObject.quote(key)); }
+    @JavascriptInterface public void openAccess() { hub.openAccess(); }
+    @JavascriptInterface public void openPlayer() { hub.openPlayer(); }
+    @JavascriptInterface public void search(String q) { hub.search(q); }
+    @JavascriptInterface public boolean overlayOn() { return OverlayService.running; }
+
+    @JavascriptInterface
+    public void overlay(boolean on) {
+        hub.main.post(() -> {
+            if (!on) { ctx.stopService(new Intent(ctx, OverlayService.class)); return; }
+            if (!Settings.canDrawOverlays(ctx)) {
+                wantOverlay = true;
+                ctx.startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + ctx.getPackageName()))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return;
+            }
+            startOverlay(ctx);
+        });
+    }
+
+    static void startOverlay(Context ctx) {
+        wantOverlay = false;
+        // строка в шторке — с ней текст поверх экрана можно выключить из любого места
+        if (Build.VERSION.SDK_INT >= 33 && ctx instanceof Activity
+                && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            ((Activity) ctx).requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
+        }
+        ctx.startForegroundService(new Intent(ctx, OverlayService.class));
+    }
+}
