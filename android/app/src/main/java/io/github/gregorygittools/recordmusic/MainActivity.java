@@ -35,6 +35,7 @@ public class MainActivity extends Activity {
         });
         setContentView(box);
         Hub.get(this).connect();
+        Updater.get(this).check(); // при старте: нет ли новой версии
     }
 
     @Override
@@ -42,7 +43,6 @@ public class MainActivity extends Activity {
         super.onResume();
         // вернулся из настроек: доступ к музыке выдан — подключиться; окно поверх экрана разрешено — включить
         Hub.get(this).connect();
-        Updater.get(this).check(false); // раз в 6 часов: нет ли новой версии
         if (Bridge.wantOverlay && Settings.canDrawOverlays(this)) Bridge.startOverlay(this);
     }
 

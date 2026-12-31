@@ -4,12 +4,12 @@ import { createSong } from "./song.js";
 import { songOf } from "./lyrics.js";
 import { lineEl, paint } from "./karaoke.js";
 import { langName } from "./translate/translate.js";
-import { piperVoices, phoneVoices, sample } from "./voice.js";
+import { piperVoices, phoneVoices, voiceId, sample } from "./voice.js";
 
 const $ = (id) => document.getElementById(id);
 // языки, для которых есть перевод (пары через английский на сайте моделей Atlas)
 const FROM = ["en", "ru", "et", "es", "fr", "it", "pt", "hr", "bs", "hu", "el", "vi", "ja", "ar"];
-const TO = ["ru", "en", "et"];
+const TO = ["ru", "en", "et", "it"];
 
 // переводит окно приложения, только пока нет текста поверх экрана (переводит он — двум движкам тесно в памяти)
 const song = createSong({ canTranslate: () => !rm.call("overlayOn"), onChange: render });
@@ -121,27 +121,34 @@ const voiceSet = () => ({ ...rm.DEFAULTS.voice, ...song.set.voice });
 const setVoice = (patch) => rm.setSettings({ voice: { ...voiceSet(), ...patch } });
 const clamp = (x, a, b) => Math.round(Math.min(b, Math.max(a, x)) * 10) / 10;
 
-// выбор голоса: голоса телефона для языка перевода и свои (Piper); голос другого языка — обычный голос телефона
+// выбор голоса — свой для каждого языка перевода: голоса телефона и свои (Piper)
 let listed = "";
 function voiceList() {
-  const to = song.set.to, phone = phoneVoices(to), own = piperVoices(to);
-  const ids = ["tts:", ...phone.map((x) => x.id), ...own.map((x) => x.id)];
-  const id = ids.includes(voiceSet().id) ? voiceSet().id : "tts:";
-  const sig = ids.join(",");
+  const to = song.set.to, phone = phoneVoices(to) ?? [], own = piperVoices(to);
+  const hasPhone = phone.length > 0 || phoneVoices(to) === null;
+  const sig = [to, hasPhone, ...phone.map((x) => x.id), ...own.map((x) => x.id)].join(",");
   if (sig !== listed) {
     listed = sig;
-    const g1 = document.createElement("optgroup"), g2 = document.createElement("optgroup");
-    g1.label = "Телефон";
-    g1.append(new Option("Обычный", "tts:"), ...phone.map((x) => new Option(x.name, x.id)));
-    g2.label = "Свои — скачать ~95 МБ";
-    g2.append(...own.map((x) => new Option(x.name, x.id)));
-    $("voice").replaceChildren(g1, ...(own.length ? [g2] : []));
+    const groups = [];
+    if (hasPhone) {
+      const g = document.createElement("optgroup");
+      g.label = "Телефон";
+      g.append(new Option("Обычный", "tts:"), ...phone.map((x) => new Option(x.name, x.id)));
+      groups.push(g);
+    }
+    if (own.length) {
+      const g = document.createElement("optgroup");
+      g.label = to === "ru" ? "Свои — скачать ~95 МБ" : "Свой — скачать ~95 МБ";
+      g.append(...own.map((x) => new Option(x.name, x.id)));
+      groups.push(g);
+    }
+    $("voice").replaceChildren(...groups);
   }
-  $("voice").value = id;
+  $("voice").value = voiceId(song.set);
 }
 rm.on("voices", () => { listed = ""; voiceList(); });
 
-$("voice").onchange = () => setVoice({ id: $("voice").value });
+$("voice").onchange = () => setVoice({ by: { ...voiceSet().by, [song.set.to]: $("voice").value } });
 for (const b of document.querySelectorAll("[data-von]")) b.onclick = () => {
   const on = b.dataset.von === "1";
   setVoice({ on });

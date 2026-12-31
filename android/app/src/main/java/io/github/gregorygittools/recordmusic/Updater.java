@@ -21,6 +21,7 @@ import java.net.URL;
 /**
  * Обновление из приложения: новая сборка — выпуск (Release) на GitHub с файлом RecordMusic.apk и тегом v1.2.
  * Приложение спрашивает последний выпуск, сравнивает версию со своей и по кнопке скачивает и ставит его
+ * Проверка — при старте приложения, без таймеров
  * (PackageInstaller: Android один раз спросит «разрешить установку из этого приложения», потом — «Обновить»).
  * Состояние уходит окну: rmPush("update", {ver, now, size, got, state}); state — "" | "new" | "load" | "install" | "error"
  */
@@ -58,9 +59,8 @@ final class Updater {
 
     private void push() { hub.broadcast("update", status()); }
 
-    /** спросить GitHub о последнем выпуске; force — даже если спрашивали меньше 6 часов назад */
-    void check(boolean force) {
-        if (!force && System.currentTimeMillis() - checked < 6 * 3600_000L) { push(); return; }
+    /** спросить GitHub о последнем выпуске — при старте приложения и по кнопке «Проверить» */
+    void check() {
         if ("load".equals(state) || "install".equals(state)) return;
         new Thread(() -> {
             try {
@@ -105,7 +105,7 @@ final class Updater {
     /** скачать выпуск и отдать установщику Android */
     void install() {
         if (!"new".equals(state) && !"error".equals(state)) return;
-        if (url.isEmpty()) { check(true); return; }
+        if (url.isEmpty()) { check(); return; }
         state = "load";
         got = 0;
         error = "";

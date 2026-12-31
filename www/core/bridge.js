@@ -13,14 +13,15 @@ export const DEFAULTS = {
   size: 26, // строка песни, px; перевод — 0.72 от неё
   place: "bottom", // bottom | middle | top
   tr: true, // перевод под строкой
-  to: "ru",
+  to: "ru", // ru | en | et | it
   shade: true, // тёмная подложка под текстом
   pin: null, // { title, artist, duration } — текст этой песни, пока играет −1 (минусовка)
   shift: {}, // сдвиг текста по песням, с: { "artist|title": 0.5 }
   from: {}, // язык песни, выбранный вручную: { "artist|title": "es" }
-  // голос перевода: id — "tts:<голос телефона>" ("tts:" — обычный для языка) или "piper:<голос Piper>";
-  // pitch — тембр, rate — скорость, volume — громкость 0…1, duck — приглушать музыку, when — "pause" | "start"
-  voice: { on: false, id: "tts:", pitch: 1, rate: 1, volume: 1, duck: true, when: "pause" },
+  // голос перевода: by — голос для каждого языка перевода: "tts:<голос телефона>" ("tts:" — обычный) или
+  // "piper:<голос Piper>"; pitch — тембр, rate — скорость, volume — громкость 0…1, duck — приглушать музыку,
+  // when — "pause" | "start"
+  voice: { on: false, by: {}, pitch: 1, rate: 1, volume: 1, duck: true, when: "pause" },
 };
 
 // ---- демо-плеер: песня идёт по часам ----

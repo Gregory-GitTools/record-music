@@ -5,22 +5,40 @@ import * as rm from "./bridge.js";
 import { VOICES, COUNTRY, synth, wav } from "./voice-piper.js";
 
 export const SAMPLE = "Проверка голоса. Так будет звучать перевод.";
-const SAMPLES = { en: "Voice check. This is how the translation will sound.", et: "Hääle proov. Nii kõlab tõlge." };
+const SAMPLES = {
+  en: "Voice check. This is how the translation will sound.",
+  et: "Hääle proov. Nii kõlab tõlge.",
+  it: "Prova della voce. Così suonerà la traduzione.",
+};
 
 // голоса Piper для языка перевода: [{ id: "piper:ru_RU-ruslan-medium", name }]
 export function piperVoices(lang) {
   if (lang === "ru") return VOICES.map((v) => ({ id: "piper:" + v.id, name: v.name }));
   const c = COUNTRY[lang];
-  return c ? [{ id: "piper:" + c.id, name: c.speaker || c.id.split("-")[1] }] : [];
+  const name = c && (c.speaker || c.id.split("-")[1].replace(/^./, (x) => x.toUpperCase()));
+  return c ? [{ id: "piper:" + c.id, name }] : [];
 }
 
-// голоса телефона: [{ id: "tts:<имя>", name }] — список даёт Android, пока движок речи не готов — пустой
+// голоса телефона: [{ id: "tts:<имя>", name }] — список даёт Android; пока движок речи не готов — null
 export function phoneVoices(lang) {
   let list = [];
   try { list = JSON.parse(rm.call("ttsVoices", lang) || "[]"); } catch { /* нет телефона */ }
+  if (!list) return null;
   // «…-language» — тот же обычный голос; у голоса из сети есть такой же без сети — берём его
   list = list.filter((v) => !/-language$/.test(v.name) && !(v.network && list.some((x) => !x.network && x.name === v.name.replace(/-network$/, "-local"))));
   return list.map((v, i) => ({ id: "tts:" + v.name, name: `Голос ${i + 1}${v.network ? " (сеть)" : ""}` }));
+}
+
+// голос для языка перевода: выбранный для этого языка — или обычный голос телефона, а нет у телефона
+// такого языка (эстонский) — первый свой (Piper)
+export function voiceId(set) {
+  const to = set.to, v = { ...rm.DEFAULTS.voice, ...set.voice };
+  const phone = phoneVoices(to), own = piperVoices(to);
+  const ok = (id) => (id?.startsWith("piper:") ? own.some((p) => p.id === id)
+    : id?.startsWith("tts:") && (phone === null || (phone.length > 0 && (id === "tts:" || phone.some((p) => p.id === id)))));
+  const saved = v.by?.[to] ?? v.id; // v.id — выбор версии 1.1, тогда один на все языки
+  if (ok(saved)) return saved;
+  return phone && !phone.length && own.length ? own[0].id : "tts:";
 }
 
 async function base64(blob) {
@@ -32,8 +50,7 @@ async function base64(blob) {
 
 // проба голоса из настроек (кнопка «Проба»)
 export async function sample(set, onStatus) {
-  const v = { ...rm.DEFAULTS.voice, ...set.voice };
-  if (v.id.startsWith("piper:") && !piperVoices(set.to).some((p) => p.id === v.id)) v.id = "tts:";
+  const v = { ...rm.DEFAULTS.voice, ...set.voice, id: voiceId(set) };
   const text = SAMPLES[set.to] || SAMPLE;
   if (v.id.startsWith("piper:")) {
     const clip = await synth(text, v.id.slice(6), (f, what) => onStatus?.(`Скачиваю голос (${what}) — ${Math.round(f * 100)}%`));
@@ -47,8 +64,7 @@ export function createVoice(song) {
   let sent = null, job = 0;
 
   function update() {
-    const v = { ...rm.DEFAULTS.voice, ...song.set.voice };
-    if (v.id.startsWith("piper:") && !piperVoices(song.set.to).some((p) => p.id === v.id)) v.id = "tts:"; // голос другого языка
+    const v = { ...rm.DEFAULTS.voice, ...song.set.voice, id: voiceId(song.set) };
     const on = v.on && !!song.lines && song.tr.length > 0;
     const sig = on ? [song.key, song.set.to, song.shift(), v.when, v.id].join("|") : "";
     if (sig === sent) return;
@@ -81,5 +97,6 @@ export function createVoice(song) {
     }
   }
 
+  rm.on("voices", update); // голоса телефона стали известны — мог смениться голос по умолчанию
   return { update };
 }

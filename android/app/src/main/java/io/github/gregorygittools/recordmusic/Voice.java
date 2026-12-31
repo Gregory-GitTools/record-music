@@ -73,6 +73,12 @@ final class Voice {
         } catch (JSONException e) { return new JSONObject(); }
     }
 
+    /** голос выбирается для каждого языка перевода: voice.by = {"ru": "piper:…", "it": "tts:…"} */
+    private String idOf(JSONObject v) {
+        JSONObject by = v.optJSONObject("by");
+        return by == null ? "tts:" : by.optString(lang(), "tts:");
+    }
+
     private String lang() {
         try { return new JSONObject(hub.settings()).optString("to", "ru"); } catch (JSONException e) { return "ru"; }
     }
@@ -93,11 +99,11 @@ final class Voice {
         }));
     }
 
-    /** голоса телефона для языка: [{name, network}] — пока движок речи не готов, пусто */
+    /** голоса телефона для языка: [{name, network}]; пока движок речи не готов — null */
     String voices(String lang) {
         JSONArray out = new JSONArray();
         hub.main.post(this::tts);
-        if (!ttsReady) return out.toString();
+        if (!ttsReady) return "null"; // ещё неизвестно
         try {
             Set<android.speech.tts.Voice> all = tts.getVoices();
             if (all == null) return out.toString();
@@ -116,12 +122,13 @@ final class Voice {
         tts();
         if (!ttsReady) return;
         JSONObject v = set();
-        String id = v.optString("id", "tts:");
+        String id = idOf(v);
         android.speech.tts.Voice chosen = null;
         if (id.startsWith("tts:") && id.length() > 4 && tts.getVoices() != null) {
             for (android.speech.tts.Voice x : tts.getVoices()) if (x.getName().equals(id.substring(4))) chosen = x;
         }
-        if (chosen != null) tts.setVoice(chosen); else tts.setLanguage(new Locale(lang()));
+        if (chosen != null) tts.setVoice(chosen);
+        else if (tts.setLanguage(new Locale(lang())) < 0) return; // у телефона нет голоса этого языка (эстонский) — молчать
         tts.setPitch((float) v.optDouble("pitch", 1));
         tts.setSpeechRate((float) v.optDouble("rate", 1));
         Bundle p = new Bundle();
