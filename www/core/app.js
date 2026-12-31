@@ -9,7 +9,8 @@ import { piperVoices, phoneVoices, voiceId, sample } from "./voice.js";
 const $ = (id) => document.getElementById(id);
 // языки, для которых есть перевод (пары через английский на сайте моделей Atlas)
 const FROM = ["en", "ru", "et", "es", "fr", "it", "pt", "hr", "bs", "hu", "el", "vi", "ja", "ar"];
-const TO = ["ru", "en", "et", "it"];
+// на какие языки переводить: пары через английский есть для всех языков песни
+const TO = ["ru", "en", "et", "it", "es", "fr", "pt", "el", "hu", "hr", "bs", "vi", "ja", "ar"];
 
 // переводит окно приложения, только пока нет текста поверх экрана (переводит он — двум движкам тесно в памяти)
 const song = createSong({ canTranslate: () => !rm.call("overlayOn"), onChange: render });
@@ -107,7 +108,7 @@ function renderSheet() {
   $("from").value = manual || "auto";
   const v = voiceSet();
   for (const b of document.querySelectorAll("[data-von]")) b.classList.toggle("on", String(+v.on) === b.dataset.von);
-  for (const b of document.querySelectorAll("[data-duck]")) b.classList.toggle("on", String(+v.duck) === b.dataset.duck);
+  for (const b of document.querySelectorAll("[data-quiet]")) b.classList.toggle("on", String(+v.quiet) === b.dataset.quiet);
   for (const b of document.querySelectorAll("[data-when]")) b.classList.toggle("on", v.when === b.dataset.when);
   const num = (x) => x.toLocaleString("ru", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   $("pitch").textContent = num(v.pitch);
@@ -155,14 +156,21 @@ for (const b of document.querySelectorAll("[data-von]")) b.onclick = () => {
   // реплики голосу даёт текст поверх экрана — он нужен включённым (сам текст можно спрятать)
   if (on && rm.isApp && !rm.call("overlayOn")) { rm.call("overlay", true); setTimeout(render, 400); }
 };
-for (const b of document.querySelectorAll("[data-duck]")) b.onclick = () => setVoice({ duck: b.dataset.duck === "1" });
+for (const b of document.querySelectorAll("[data-quiet]")) b.onclick = () => setVoice({ quiet: b.dataset.quiet === "1" });
 for (const b of document.querySelectorAll("[data-when]")) b.onclick = () => setVoice({ when: b.dataset.when });
 $("pitch-minus").onclick = () => setVoice({ pitch: clamp(voiceSet().pitch - 0.1, 0.5, 2) });
 $("pitch-plus").onclick = () => setVoice({ pitch: clamp(voiceSet().pitch + 0.1, 0.5, 2) });
 $("rate-minus").onclick = () => setVoice({ rate: clamp(voiceSet().rate - 0.1, 0.5, 2) });
 $("rate-plus").onclick = () => setVoice({ rate: clamp(voiceSet().rate + 0.1, 0.5, 2) });
-$("vol-minus").onclick = () => setVoice({ volume: clamp(voiceSet().volume - 0.1, 0.1, 1) });
-$("vol-plus").onclick = () => setVoice({ volume: clamp(voiceSet().volume + 0.1, 0.1, 1) });
+// громкость голоса — от 1 % («бубнит» под музыку): внизу шаги мельче
+const VOLUMES = [0.01, 0.02, 0.03, 0.05, 0.07, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
+const volStep = (d) => {
+  const v = voiceSet().volume;
+  const i = d > 0 ? VOLUMES.findIndex((x) => x > v + 1e-6) : VOLUMES.findLastIndex((x) => x < v - 1e-6);
+  return i < 0 ? v : VOLUMES[i];
+};
+$("vol-minus").onclick = () => setVoice({ volume: volStep(-1) });
+$("vol-plus").onclick = () => setVoice({ volume: volStep(1) });
 $("sample").onclick = async () => {
   if (!rm.isApp) return toast("Голос — в приложении на телефоне");
   try { await sample(song.set, (t) => { $("voice-state").textContent = t; }); }

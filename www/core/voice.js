@@ -9,6 +9,16 @@ const SAMPLES = {
   en: "Voice check. This is how the translation will sound.",
   et: "Hääle proov. Nii kõlab tõlge.",
   it: "Prova della voce. Così suonerà la traduzione.",
+  es: "Prueba de voz. Así sonará la traducción.",
+  fr: "Essai de voix. Voici comment sonnera la traduction.",
+  pt: "Teste de voz. É assim que a tradução vai soar.",
+  el: "Δοκιμή φωνής. Έτσι θα ακούγεται η μετάφραση.",
+  hu: "Hangpróba. Így fog szólni a fordítás.",
+  hr: "Proba glasa. Ovako će zvučati prijevod.",
+  bs: "Proba glasa. Ovako će zvučati prijevod.",
+  vi: "Thử giọng. Bản dịch sẽ nghe như thế này.",
+  ja: "音声テスト。翻訳はこのように聞こえます。",
+  ar: "تجربة الصوت. هكذا ستبدو الترجمة.",
 };
 
 // голоса Piper для языка перевода: [{ id: "piper:ru_RU-ruslan-medium", name }]

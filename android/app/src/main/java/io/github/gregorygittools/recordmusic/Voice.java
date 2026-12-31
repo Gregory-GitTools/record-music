@@ -31,8 +31,8 @@ import java.util.Set;
  * читает перевод спетой строки. Реплики (секунда песни + текст) присылает текст поверх экрана (www/core/voice.js),
  * а когда какую читать — решается здесь, по секунде плеера: так голос работает и при погасшем экране.
  * Голоса: телефона (TextToSpeech) или Piper — его звук уже готов (WAV от страницы), играет MediaPlayer.
- * Тембр, скорость и громкость — из настроек (settings.voice); «Приглушать музыку» — на время реплики
- * плеер становится тише (фокус звука «можно приглушить»)
+ * Тембр, скорость и громкость — из настроек (settings.voice). Громкость музыки не трогается; «Тише под
+ * голосом» (по выбору) — на время реплики плеер становится тише (фокус звука «можно приглушить»)
  */
 final class Voice {
     private static Voice me;
@@ -89,7 +89,6 @@ final class Voice {
         tts = new TextToSpeech(ctx, status -> hub.main.post(() -> {
             ttsReady = status == TextToSpeech.SUCCESS;
             if (!ttsReady) return;
-            tts.setAudioAttributes(attrs());
             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override public void onStart(String id) { }
                 @Override public void onDone(String id) { hub.main.post(() -> { pending = Math.max(0, pending - 1); release(); }); }
@@ -129,6 +128,7 @@ final class Voice {
         }
         if (chosen != null) tts.setVoice(chosen);
         else if (tts.setLanguage(new Locale(lang())) < 0) return; // у телефона нет голоса этого языка (эстонский) — молчать
+        tts.setAudioAttributes(attrs());
         tts.setPitch((float) v.optDouble("pitch", 1));
         tts.setSpeechRate((float) v.optDouble("rate", 1));
         Bundle p = new Bundle();
@@ -173,13 +173,18 @@ final class Voice {
     }
 
     // ---- приглушить музыку на время реплики ----
-    private static AudioAttributes attrs() {
-        return new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+    // по умолчанию музыку не трогать (Gregory: «зачем меняешь громкость трека? Не трогай!») — голос звучит как
+    // обычный звук плеера; «Тише под голосом» — по выбору: голос-подсказка, плеер на время реплики приглушается
+    private boolean ducking() { return set().optBoolean("quiet", false); }
+
+    private AudioAttributes attrs() {
+        return new AudioAttributes.Builder()
+                .setUsage(ducking() ? AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE : AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
     }
 
     private void duck() {
-        if (focus != null || !set().optBoolean("duck", true)) return;
+        if (focus != null || !ducking()) return;
         focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(attrs()).build();
         am.requestAudioFocus(focus);
     }
