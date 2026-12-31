@@ -37,6 +37,9 @@ final class Bridge {
     @JavascriptInterface public void voiceClip(String sig, int k, String b64) { Voice.get(ctx).clip(sig, k, b64); }
     @JavascriptInterface public void voiceSay(String text) { Voice.get(ctx).sample(text); }
     @JavascriptInterface public void voicePlay(String b64) { Voice.get(ctx).sampleClip(b64); }
+    @JavascriptInterface public String update() { return Updater.get(ctx).status(); }
+    @JavascriptInterface public void checkUpdate() { Updater.get(ctx).check(true); }
+    @JavascriptInterface public void installUpdate() { Updater.get(ctx).install(); }
     @JavascriptInterface public boolean overlayOn() { return OverlayService.running; }
 
     @JavascriptInterface

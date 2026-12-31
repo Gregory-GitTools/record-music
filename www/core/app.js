@@ -182,6 +182,23 @@ $("size-plus").onclick = () => rm.setSettings({ size: Math.min(48, song.set.size
 $("shift-minus").onclick = () => perSong("shift", Math.round((song.shift() - 0.5) * 10) / 10);
 $("shift-plus").onclick = () => perSong("shift", Math.round((song.shift() + 0.5) * 10) / 10);
 
+// ---------- обновление приложения (Updater.java: выпуски на GitHub) ----------
+function renderUpdate(u) {
+  if (!u?.now) return;
+  $("app-row").hidden = false;
+  $("app-ver").textContent = u.now;
+  const pct = u.size ? Math.round((u.got / u.size) * 100) : 0;
+  $("upd").textContent = {
+    new: `Обновить до ${u.ver}`, load: `Скачиваю ${pct}%`, install: "Устанавливаю…", error: u.error || "Ошибка",
+  }[u.state] || (u.checked ? "Последняя" : "Проверить");
+  $("upd").classList.toggle("new", u.state === "new");
+  $("upd").disabled = u.state === "load" || u.state === "install";
+  $("upd-dot").hidden = u.state !== "new";
+  $("upd").onclick = () => rm.call(u.state === "new" || (u.state === "error" && u.ver) ? "installUpdate" : "checkUpdate");
+}
+rm.on("update", renderUpdate);
+try { renderUpdate(JSON.parse(rm.call("update") || "null")); } catch { /* браузер */ }
+
 // ---------- кнопки ----------
 $("settings-btn").onclick = () => { $("sheet").hidden = !$("sheet").hidden; $("settings-btn").classList.toggle("on", !$("sheet").hidden); };
 $("sheet-close").onclick = () => { $("sheet").hidden = true; $("settings-btn").classList.remove("on"); };

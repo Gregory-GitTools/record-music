@@ -71,6 +71,11 @@ button, select { font: inherit; color: inherit; }
   padding: 6px 16px 20px; background: var(--panel); border-radius: 16px 16px 0 0; box-shadow: var(--shadow);
 }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 600; }
+#settings-btn { position: relative; }
+#settings-btn .dot { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--sung, #6aa9ff); box-shadow: 0 0 0 2px var(--bg); }
+#app-ver { font-weight: 400; color: var(--text); margin-left: 6px; }
+.chip.upd { min-width: 150px; }
+.chip.upd.new { background: var(--active); }
 .sheet-sub { margin-top: 14px; padding: 8px 0 4px; font-size: 15px; font-weight: 600; }
 .opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; border-top: 1px solid var(--line); }
 .opt > span:first-child { color: var(--muted); }

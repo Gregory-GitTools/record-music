@@ -21,6 +21,10 @@ YouTube Music (ваш Premium, ваши плейлисты, качество 256
   (Piper: Ирина, Денис, Дмитрий, Руслан — ~95 МБ, качаются один раз), тембр, скорость, громкость, «Проба».
   Работает вместе с текстом поверх экрана (сам текст можно спрятать) — и при погасшем экране.
 
+- **Обновление.** Настройки → «Приложение»: приложение само спрашивает GitHub (раз в 6 часов), есть ли новая
+  версия; есть — точка на шестерёнке и кнопка «Обновить до …»: скачивает и ставит. Первый раз Android попросит
+  разрешить установку из Record Music.
+
 ## Первый запуск на телефоне
 
 1. Установить `RecordMusic.apk`.
@@ -38,7 +42,7 @@ YouTube Music (ваш Premium, ваши плейлисты, качество 256
   (в обычном браузере — демо-плеер с «Yesterday»).
 - `android/` — оболочка: `Hub` (сессия плеера, настройки, рассылка окнам), `Listener` (доступ к уведомлениям),
   `OverlayService` (окно поверх экрана и кружок), `Voice` (когда читать реплику, голос телефона, звук Piper,
-  приглушение музыки), `MainActivity`, `Bridge` (window.RM).
+  приглушение музыки), `Updater` (обновление из выпусков GitHub), `MainActivity`, `Bridge` (window.RM).
   Отладочная сборка добавляет `DemoActivity` — песню-заглушку для эмулятора.
 
 ## Проверка и сборка
@@ -52,3 +56,10 @@ gradlew assembleRelease                  # app/build/outputs/apk/release/app-rel
 
 Подпись — ключом Atlas (`android/keystore.properties` → `C:\Users\Gregory\Android\keys`, в репозиторий не идёт).
 Новая сборка — поднять `versionCode` в `android/app/build.gradle`.
+
+## Выпуск новой версии
+
+1. `android/app/build.gradle`: `versionCode` +1, `versionName` — новая (1.3).
+2. Собрать `assembleRelease` (подпись — ключом Atlas).
+3. `gh release create v1.3 RecordMusic.apk --title "Record Music 1.3"` — имя файла всегда `RecordMusic.apk`,
+   тег — `v` и версия. Приложения на телефонах увидят его сами.
