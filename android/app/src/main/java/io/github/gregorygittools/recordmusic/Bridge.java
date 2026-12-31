@@ -30,7 +30,7 @@ final class Bridge {
     @JavascriptInterface public void setSettings(String json) { hub.setSettings(json); }
     @JavascriptInterface public void translated(String key) { hub.broadcast("translated", JSONObject.quote(key)); }
     @JavascriptInterface public void openAccess() { hub.openAccess(); }
-    @JavascriptInterface public void openPlayer() { hub.openPlayer(); }
+    @JavascriptInterface public void openPlayer(String which) { hub.openPlayer(which); }
     @JavascriptInterface public void search(String q) { hub.search(q); }
     @JavascriptInterface public String ttsVoices(String lang) { return Voice.get(ctx).voices(lang); }
     @JavascriptInterface public void voiceCues(String json) { Voice.get(ctx).cues(json); }

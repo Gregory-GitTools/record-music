@@ -47,6 +47,8 @@ button, select { font: inherit; color: inherit; }
 .state { min-height: 20px; padding: 0 16px; font-size: 12px; color: var(--muted); }
 
 .gate { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; }
+#open-ytm { margin-bottom: -12px; }
+.gate .wide { min-width: 200px; }
 .gate img { width: 120px; opacity: 0.5; }
 .wide { height: 42px; padding: 0 22px; border: 0; border-radius: 21px; background: var(--active); font-weight: 600; cursor: pointer; }
 

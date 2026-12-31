@@ -79,7 +79,7 @@ function tick() {
   requestAnimationFrame(tick);
 }
 
-// −1: текст этой песни закрепляется, YouTube Music ищет её минусовку; второе нажатие — открепить
+// −1: текст этой песни закрепляется, играющий плеер (YouTube Music или Spotify) ищет её минусовку; второе нажатие — открепить
 function minus() {
   if (song.set.pin) { rm.setSettings({ pin: null }); return; }
   if (!song.src?.title) { toast("Сначала включите песню"); return; }
@@ -214,7 +214,8 @@ $("next").onclick = () => rm.control("next");
 $("prev").onclick = () => rm.control("prev");
 $("minus").onclick = minus;
 $("access").onclick = () => rm.call("openAccess");
-$("open-player").onclick = () => rm.call("openPlayer");
+$("open-ytm").onclick = () => rm.call("openPlayer", "ytm");
+$("open-spotify").onclick = () => rm.call("openPlayer", "spotify");
 $("overlay").onclick = () => {
   if (!rm.isApp) return toast("Текст поверх экрана — в приложении на телефоне");
   const on = !rm.call("overlayOn");

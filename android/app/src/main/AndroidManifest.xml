@@ -8,9 +8,10 @@
     <!-- обновление из приложения (Updater) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
-    <!-- открыть YouTube Music и его поиск (−1) -->
+    <!-- открыть YouTube Music, Spotify и их поиск (−1) -->
     <queries>
         <package android:name="com.google.android.apps.youtube.music" />
+        <package android:name="com.spotify.music" />
     </queries>
 
     <application

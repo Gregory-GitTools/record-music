@@ -29,6 +29,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 final class Hub {
     static final String YTM = "com.google.android.apps.youtube.music";
+    static final String SPOTIFY = "com.spotify.music";
     private static Hub me;
 
     static synchronized Hub get(Context c) {
@@ -206,26 +207,36 @@ final class Hub {
     }
 
     // ---- YouTube Music ----
+    /** −1: поиск в том плеере, что играет (Spotify — у него, иначе — YouTube Music) */
     void search(String q) {
+        MediaController c = ctrl;
+        if (c != null && SPOTIFY.equals(c.getPackageName())) {
+            start(new Intent(Intent.ACTION_VIEW, Uri.parse("spotify:search:" + Uri.encode(q))).setPackage(SPOTIFY),
+                    new Intent(Intent.ACTION_VIEW, Uri.parse("https://open.spotify.com/search/" + Uri.encode(q))));
+            return;
+        }
         Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://music.youtube.com/search?q=" + Uri.encode(q))).setPackage(YTM);
         start(i, new Intent(Intent.ACTION_VIEW, Uri.parse("https://music.youtube.com/search?q=" + Uri.encode(q))));
     }
 
-    void openPlayer() {
-        Intent i = ctx.getPackageManager().getLaunchIntentForPackage(YTM);
-        start(i, new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + YTM)));
+    /** открыть плеер ("ytm" | "spotify"); нет на телефоне — его страница в Google Play */
+    void openPlayer(String which) {
+        String pkg = "spotify".equals(which) ? SPOTIFY : YTM;
+        Intent i = ctx.getPackageManager().getLaunchIntentForPackage(pkg);
+        start(i, new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + pkg)),
+                new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + pkg)));
     }
 
     void openApp() {
-        start(new Intent(ctx, MainActivity.class), null);
+        start(new Intent(ctx, MainActivity.class));
     }
 
-    private void start(Intent i, Intent fallback) {
-        try {
-            if (i == null) throw new ActivityNotFoundException();
-            ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (ActivityNotFoundException e) {
-            if (fallback != null) try { ctx.startActivity(fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (ActivityNotFoundException ignored) { }
+    // первое, что открывается: приложение → его замена (Google Play, сайт) → …
+    private void start(Intent... tries) {
+        for (Intent i : tries) {
+            if (i == null) continue;
+            try { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return; }
+            catch (ActivityNotFoundException ignored) { }
         }
     }
 }
