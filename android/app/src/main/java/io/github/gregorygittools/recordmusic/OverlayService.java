@@ -25,8 +25,8 @@ import android.widget.ImageView;
 
 /**
  * Текст поверх экрана: прозрачное окно с www/overlay.html над любым приложением (видео YouTube Music, картинка),
- * касания проходят сквозь него. Кружок с нотой — показать/спрятать текст (касание), открыть приложение (долгое
- * касание), передвинуть (тянуть). В шторке — строка со «Спрятать»/«Показать» и «Выключить»
+ * касания проходят сквозь него. Кружок с нотой — играть/пауза (касание; светится, пока играет), открыть
+ * приложение (долгое касание), передвинуть (тянуть). В шторке — «Спрятать»/«Показать» текст и «Выключить»
  */
 public class OverlayService extends Service {
     static volatile boolean running;
@@ -40,6 +40,8 @@ public class OverlayService extends Service {
     private Hub hub;
     private SharedPreferences pos;
     private final Runnable onSettings = this::refresh;
+    private final Runnable onState = this::paintBubble;
+    private boolean lit;
 
     @Override public IBinder onBind(Intent i) { return null; }
 
@@ -57,6 +59,7 @@ public class OverlayService extends Service {
         addText();
         addBubble();
         hub.watchSettings(onSettings);
+        hub.watchState(onState);
         hub.push();
     }
 
@@ -93,7 +96,7 @@ public class OverlayService extends Service {
         bubble.setImageResource(R.drawable.ic_note);
         int pad = Math.round(10 * dm.density);
         bubble.setPadding(pad, pad, pad, pad);
-        bubble.setContentDescription("Текст песни");
+        bubble.setContentDescription("Играть");
         bubbleLp = new WindowManager.LayoutParams(size, size, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT);
         bubbleLp.gravity = Gravity.TOP | Gravity.START;
@@ -124,7 +127,7 @@ public class OverlayService extends Service {
                     v.removeCallbacks(longPress);
                     Object t = v.getTag();
                     if (t instanceof float[] && ((float[]) t).length == 5) pos.edit().putInt("x", bubbleLp.x).putInt("y", bubbleLp.y).apply();
-                    else if (t instanceof float[] && e.getActionMasked() == MotionEvent.ACTION_UP) hub.setFlag("show", !hub.flag("show", true));
+                    else if (t instanceof float[] && e.getActionMasked() == MotionEvent.ACTION_UP) hub.control("toggle", 0);
                     v.setTag(null);
                     return true;
             }
@@ -134,16 +137,23 @@ public class OverlayService extends Service {
         refresh();
     }
 
-    // кружок светится, пока текст показан (правило Atlas: включённое — заливка --active, выключенное — нет)
     private void refresh() {
-        boolean show = hub.flag("show", true);
+        paintBubble();
+        getSystemService(NotificationManager.class).notify(1, notification());
+    }
+
+    // кружок светится, пока музыка играет (правило Atlas: включённое — заливка --active, выключенное — нет)
+    private void paintBubble() {
+        if (bubble == null) return;
+        boolean on = hub.now()[1] == 1;
+        if (on == lit && bubble.getBackground() != null) return;
+        lit = on;
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.OVAL);
-        bg.setColor(Color.parseColor(show ? "#2f4a6e" : "#26262c"));
+        bg.setColor(Color.parseColor(on ? "#2f4a6e" : "#26262c"));
         bg.setStroke(Math.max(1, Math.round(getResources().getDisplayMetrics().density)), Color.parseColor("#44444d"));
         bubble.setBackground(bg);
-        bubble.setAlpha(show ? 1f : 0.7f);
-        getSystemService(NotificationManager.class).notify(1, notification());
+        bubble.setContentDescription(on ? "Пауза" : "Играть");
     }
 
     private Notification notification() {
@@ -166,6 +176,7 @@ public class OverlayService extends Service {
     public void onDestroy() {
         running = false;
         hub.unwatchSettings(onSettings);
+        hub.unwatchState(onState);
         Voice.get(this).stop();
         if (bubble != null) wm.removeView(bubble);
         if (web != null) { wm.removeView(web); Web.drop(web); }

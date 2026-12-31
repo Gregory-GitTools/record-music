@@ -42,6 +42,7 @@ final class Hub {
     private final SharedPreferences prefs;
     private final List<WebView> views = new CopyOnWriteArrayList<>();
     private final List<Runnable> settingsWatch = new CopyOnWriteArrayList<>();
+    private final List<Runnable> stateWatch = new CopyOnWriteArrayList<>();
     private volatile MediaController ctrl;
     private boolean listening;
 
@@ -61,6 +62,8 @@ final class Hub {
     void detach(WebView v) { views.remove(v); }
     void watchSettings(Runnable r) { settingsWatch.add(r); }
     void unwatchSettings(Runnable r) { settingsWatch.remove(r); }
+    void watchState(Runnable r) { stateWatch.add(r); }
+    void unwatchState(Runnable r) { stateWatch.remove(r); }
 
     // ---- доступ к музыке ----
     boolean hasAccess() {
@@ -167,7 +170,15 @@ final class Hub {
 
     void control(String what, double ms) {
         MediaController c = ctrl;
-        if (c == null) return;
+        if (c == null) {
+            // плеер ещё не играл: кнопка «играть» — как на наушниках; Android отдаёт её последнему плееру
+            if ("toggle".equals(what)) {
+                android.media.AudioManager am = ctx.getSystemService(android.media.AudioManager.class);
+                am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_PLAY));
+                am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_MEDIA_PLAY));
+            }
+            return;
+        }
         MediaController.TransportControls t = c.getTransportControls();
         PlaybackState p = c.getPlaybackState();
         switch (what) {
@@ -181,7 +192,10 @@ final class Hub {
     }
 
     // ---- рассылка окнам ----
-    void push() { broadcast("state", state()); }
+    void push() {
+        broadcast("state", state());
+        for (Runnable r : stateWatch) main.post(r);
+    }
 
     void broadcast(String kind, String json) {
         String js = "window.rmPush&&rmPush('" + kind + "'," + json + ")";
