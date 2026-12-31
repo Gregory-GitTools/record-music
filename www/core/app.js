@@ -108,7 +108,7 @@ function renderSheet() {
   $("from").value = manual || "auto";
   const v = voiceSet();
   for (const b of document.querySelectorAll("[data-von]")) b.classList.toggle("on", String(+v.on) === b.dataset.von);
-  for (const b of document.querySelectorAll("[data-quiet]")) b.classList.toggle("on", String(+v.quiet) === b.dataset.quiet);
+  $("dim").checked = v.dim;
   for (const b of document.querySelectorAll("[data-when]")) b.classList.toggle("on", v.when === b.dataset.when);
   const num = (x) => x.toLocaleString("ru", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   $("pitch").textContent = num(v.pitch);
@@ -156,7 +156,7 @@ for (const b of document.querySelectorAll("[data-von]")) b.onclick = () => {
   // реплики голосу даёт текст поверх экрана — он нужен включённым (сам текст можно спрятать)
   if (on && rm.isApp && !rm.call("overlayOn")) { rm.call("overlay", true); setTimeout(render, 400); }
 };
-for (const b of document.querySelectorAll("[data-quiet]")) b.onclick = () => setVoice({ quiet: b.dataset.quiet === "1" });
+$("dim").onchange = () => setVoice({ dim: $("dim").checked });
 for (const b of document.querySelectorAll("[data-when]")) b.onclick = () => setVoice({ when: b.dataset.when });
 $("pitch-minus").onclick = () => setVoice({ pitch: clamp(voiceSet().pitch - 0.1, 0.5, 2) });
 $("pitch-plus").onclick = () => setVoice({ pitch: clamp(voiceSet().pitch + 0.1, 0.5, 2) });
@@ -222,8 +222,7 @@ $("next").onclick = () => rm.control("next");
 $("prev").onclick = () => rm.control("prev");
 $("minus").onclick = minus;
 $("access").onclick = () => rm.call("openAccess");
-$("open-ytm").onclick = () => rm.call("openPlayer", "ytm");
-$("open-spotify").onclick = () => rm.call("openPlayer", "spotify");
+for (const b of document.querySelectorAll("[data-player]")) b.onclick = () => rm.call("openPlayer", b.dataset.player);
 $("overlay").onclick = () => {
   if (!rm.isApp) return toast("Текст поверх экрана — в приложении на телефоне");
   const on = !rm.call("overlayOn");

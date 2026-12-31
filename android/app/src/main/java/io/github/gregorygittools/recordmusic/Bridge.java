@@ -45,6 +45,7 @@ final class Bridge {
     @JavascriptInterface
     public void overlay(boolean on) {
         hub.main.post(() -> {
+            hub.setFlag("overlay", on); // запомнить: после обновления приложения окно включится само
             if (!on) { ctx.stopService(new Intent(ctx, OverlayService.class)); return; }
             if (!Settings.canDrawOverlays(ctx)) {
                 wantOverlay = true;
@@ -54,6 +55,12 @@ final class Bridge {
             }
             startOverlay(ctx);
         });
+    }
+
+    // окно поверх экрана было включено, а сейчас не работает (приложение обновилось) — включить снова.
+    // Не записано (до 1.8) — включено, если окну поверх экрана разрешено: это разрешение дают, только включая его
+    static void resumeOverlay(Context ctx) {
+        if (Hub.get(ctx).flag("overlay", true) && !OverlayService.running && Settings.canDrawOverlays(ctx)) startOverlay(ctx);
     }
 
     static void startOverlay(Context ctx) {

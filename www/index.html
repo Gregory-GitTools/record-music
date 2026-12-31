@@ -26,8 +26,15 @@
   </div>
   <div class="gate" id="idle" hidden>
     <img src="icon.svg" alt="">
-    <button class="wide" id="open-ytm">YouTube Music</button>
-    <button class="wide" id="open-spotify">Spotify</button>
+    <div class="players">
+      <button class="wide" data-player="ytm">YouTube Music</button>
+      <button class="wide" data-player="spotify">Spotify</button>
+      <button class="wide" data-player="apple">Apple Music</button>
+      <button class="wide" data-player="tidal">Tidal</button>
+      <button class="wide" data-player="qobuz">Qobuz</button>
+      <button class="wide" data-player="deezer">Deezer</button>
+      <button class="wide" data-player="amazon">Amazon Music</button>
+    </div>
   </div>
 
   <main class="lyrics" id="lyrics"></main>
@@ -65,7 +72,7 @@
     <div class="opt"><span>Тембр</span><span class="step"><button class="btn small" id="pitch-minus">−</button><b id="pitch"></b><button class="btn small" id="pitch-plus">+</button></span></div>
     <div class="opt"><span>Скорость</span><span class="step"><button class="btn small" id="rate-minus">−</button><b id="rate"></b><button class="btn small" id="rate-plus">+</button></span></div>
     <div class="opt"><span>Громкость</span><span class="step"><button class="btn small" id="vol-minus">−</button><b id="vol"></b><button class="btn small" id="vol-plus">+</button></span></div>
-    <div class="opt"><span>Громкость музыки</span><span class="chips"><button class="chip" data-quiet="0">Не трогать</button><button class="chip" data-quiet="1">Тише под голосом</button></span></div>
+    <label class="opt check"><span>Приглушить под переводом</span><input type="checkbox" id="dim"></label>
     <div class="opt"><span>Когда</span><span class="chips"><button class="chip" data-when="pause">В паузы</button><button class="chip" data-when="start">Сразу</button></span></div>
     <div class="opt"><span id="voice-state"></span><button class="chip" id="sample">Проба</button></div>
   </div>

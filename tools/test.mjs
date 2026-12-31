@@ -72,6 +72,10 @@ await shot("app-settings.png");
 await run(`document.getElementById("sheet").scrollTop = 9999`);
 await sleep(300);
 await shot("app-settings-voice.png");
+// пустой экран (ничего не играет): кнопки плееров
+await run(`document.getElementById("sheet").hidden = true; document.getElementById("lyrics").hidden = true; document.getElementById("idle").hidden = false`);
+await sleep(300);
+await shot("app-idle.png");
 
 // текст поверх экрана — на подложке-«видео»
 await send("Page.navigate", { url: BASE + "overlay.html" });

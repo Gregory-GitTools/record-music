@@ -222,20 +222,32 @@ final class Hub {
 
     // ---- YouTube Music ----
     /** −1: поиск в том плеере, что играет (Spotify — у него, иначе — YouTube Music) */
+    // плееры: окно приложения (кнопки на пустом экране), пакет, поиск в нём (−1), его сайт
+    private static final String[][] PLAYERS = {
+            { "ytm", YTM, "https://music.youtube.com/search?q=" },
+            { "spotify", SPOTIFY, "https://open.spotify.com/search/" },
+            { "apple", "com.apple.android.music", "https://music.apple.com/search?term=" },
+            { "tidal", "com.aspiro.tidal", "https://listen.tidal.com/search?q=" },
+            { "qobuz", "com.qobuz.music", "https://play.qobuz.com/search?q=" },
+            { "deezer", "deezer.android.app", "https://www.deezer.com/search/" },
+            { "amazon", "com.amazon.mp3", "https://music.amazon.com/search/" },
+    };
+
+    /** искать в том плеере, что играет (незнакомый плеер — YouTube Music): его приложение, иначе сайт */
     void search(String q) {
         MediaController c = ctrl;
-        if (c != null && SPOTIFY.equals(c.getPackageName())) {
-            start(new Intent(Intent.ACTION_VIEW, Uri.parse("spotify:search:" + Uri.encode(q))).setPackage(SPOTIFY),
-                    new Intent(Intent.ACTION_VIEW, Uri.parse("https://open.spotify.com/search/" + Uri.encode(q))));
-            return;
-        }
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://music.youtube.com/search?q=" + Uri.encode(q))).setPackage(YTM);
-        start(i, new Intent(Intent.ACTION_VIEW, Uri.parse("https://music.youtube.com/search?q=" + Uri.encode(q))));
+        String[] p = PLAYERS[0];
+        if (c != null) for (String[] x : PLAYERS) if (x[1].equals(c.getPackageName())) p = x;
+        String web = p[2] + Uri.encode(q);
+        Intent own = SPOTIFY.equals(p[1]) ? new Intent(Intent.ACTION_VIEW, Uri.parse("spotify:search:" + Uri.encode(q)))
+                : new Intent(Intent.ACTION_VIEW, Uri.parse(web));
+        start(own.setPackage(p[1]), new Intent(Intent.ACTION_VIEW, Uri.parse(web)));
     }
 
-    /** открыть плеер ("ytm" | "spotify"); нет на телефоне — его страница в Google Play */
+    /** открыть плеер ("ytm", "spotify", "apple", …); нет на телефоне — его страница в Google Play */
     void openPlayer(String which) {
-        String pkg = "spotify".equals(which) ? SPOTIFY : YTM;
+        String pkg = YTM;
+        for (String[] x : PLAYERS) if (x[0].equals(which)) pkg = x[1];
         Intent i = ctx.getPackageManager().getLaunchIntentForPackage(pkg);
         start(i, new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + pkg)),
                 new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + pkg)));

@@ -47,8 +47,8 @@ button, select { font: inherit; color: inherit; }
 .state { min-height: 20px; padding: 0 16px; font-size: 12px; color: var(--muted); }
 
 .gate { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; }
-#open-ytm { margin-bottom: -12px; }
-.gate .wide { min-width: 200px; }
+.players { display: grid; grid-template-columns: repeat(2, minmax(160px, 1fr)); gap: 12px; padding: 0 16px; }
+.players .wide { padding: 0 12px; }
 .gate img { width: 120px; opacity: 0.5; }
 .wide { height: 42px; padding: 0 22px; border: 0; border-radius: 21px; background: var(--active); font-weight: 600; cursor: pointer; }
 
@@ -82,6 +82,8 @@ button, select { font: inherit; color: inherit; }
 .opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; border-top: 1px solid var(--line); }
 .opt > span:first-child { color: var(--muted); }
 .chips { display: flex; gap: 6px; }
+.opt.check { cursor: pointer; }
+.opt.check input { width: 22px; height: 22px; margin: 0 8px 0 0; accent-color: var(--active); cursor: pointer; }
 .chip { height: var(--small); padding: 0 12px; border: 0; border-radius: calc(var(--small) / 2); background: var(--panel-hover); cursor: pointer; }
 .chip.on { background: var(--active); }
 .step { display: flex; align-items: center; gap: 10px; }

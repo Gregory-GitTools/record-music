@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
         // вернулся из настроек: доступ к музыке выдан — подключиться; окно поверх экрана разрешено — включить
         Hub.get(this).connect();
         if (Bridge.wantOverlay && Settings.canDrawOverlays(this)) Bridge.startOverlay(this);
+        else Bridge.resumeOverlay(this);
     }
 
     @Override

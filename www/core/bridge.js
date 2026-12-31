@@ -19,9 +19,9 @@ export const DEFAULTS = {
   shift: {}, // сдвиг текста по песням, с: { "artist|title": 0.5 }
   from: {}, // язык песни, выбранный вручную: { "artist|title": "es" }
   // голос перевода: by — голос для каждого языка перевода: "tts:<голос телефона>" ("tts:" — обычный) или
-  // "piper:<голос Piper>"; pitch — тембр, rate — скорость, volume — громкость 0…1, quiet — приглушать музыку под голосом (по выбору; прежний duck не берётся — был включён сам),
+  // "piper:<голос Piper>"; pitch — тембр, rate — скорость, volume — громкость 0…1, dim — приглушать музыку под переводом (галочка, включена; прежние duck/quiet не берутся),
   // when — "pause" | "start"
-  voice: { on: false, by: {}, pitch: 1, rate: 1, volume: 1, quiet: false, when: "pause" },
+  voice: { on: false, by: {}, pitch: 1, rate: 1, volume: 1, dim: true, when: "pause" },
 };
 
 // ---- демо-плеер: песня идёт по часам ----

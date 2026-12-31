@@ -13,6 +13,7 @@ import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
 import android.hardware.input.InputManager;
+import android.os.SystemClock;
 import android.os.Build;
 import android.os.IBinder;
 import android.util.DisplayMetrics;
@@ -25,13 +26,14 @@ import android.widget.ImageView;
 
 /**
  * Текст поверх экрана: прозрачное окно с www/overlay.html над любым приложением (видео YouTube Music, картинка),
- * касания проходят сквозь него. Кружок с нотой — играть/пауза (касание; светится, пока играет), открыть
+ * касания проходят сквозь него. Кружок с нотой — играть/пауза (касание; светится, пока играет), следующая
+ * песня (двойное касание), открыть
  * приложение (долгое касание), передвинуть (тянуть). В шторке — «Спрятать»/«Показать» текст и «Выключить»
  */
 public class OverlayService extends Service {
     static volatile boolean running;
     private static final String CH = "overlay";
-    private static final String TOGGLE = "toggle", STOP = "stop";
+    private static final String TOGGLE = "toggle", STOP = "stop", NEXT = "next";
 
     private WindowManager wm;
     private WebView web;
@@ -42,6 +44,7 @@ public class OverlayService extends Service {
     private final Runnable onSettings = this::refresh;
     private final Runnable onState = this::paintBubble;
     private boolean lit;
+    private long tapAt; // первое касание ждёт второго
 
     @Override public IBinder onBind(Intent i) { return null; }
 
@@ -67,7 +70,8 @@ public class OverlayService extends Service {
     public int onStartCommand(Intent i, int flags, int id) {
         String a = i == null ? null : i.getAction();
         if (TOGGLE.equals(a)) hub.setFlag("show", !hub.flag("show", true));
-        else if (STOP.equals(a)) stopSelf();
+        else if (NEXT.equals(a)) hub.control("next", 0);
+        else if (STOP.equals(a)) { hub.setFlag("overlay", false); stopSelf(); }
         return START_NOT_STICKY;
     }
 
@@ -105,6 +109,9 @@ public class OverlayService extends Service {
         int slop = ViewConfiguration.get(this).getScaledTouchSlop();
         long longMs = ViewConfiguration.getLongPressTimeout();
         Runnable longPress = () -> { bubble.setTag("long"); hub.openApp(); };
+        // касание — играть/пауза; второе касание вслед (двойное) — следующая песня
+        long twice = ViewConfiguration.getDoubleTapTimeout();
+        Runnable tap = () -> { tapAt = 0; hub.control("toggle", 0); };
         bubble.setOnTouchListener((v, e) -> {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
@@ -127,7 +134,12 @@ public class OverlayService extends Service {
                     v.removeCallbacks(longPress);
                     Object t = v.getTag();
                     if (t instanceof float[] && ((float[]) t).length == 5) pos.edit().putInt("x", bubbleLp.x).putInt("y", bubbleLp.y).apply();
-                    else if (t instanceof float[] && e.getActionMasked() == MotionEvent.ACTION_UP) hub.control("toggle", 0);
+                    else if (t instanceof float[] && e.getActionMasked() == MotionEvent.ACTION_UP) {
+                        long now = SystemClock.uptimeMillis();
+                        v.removeCallbacks(tap);
+                        if (tapAt > 0 && now - tapAt <= twice) { tapAt = 0; hub.control("next", 0); }
+                        else { tapAt = now; v.postDelayed(tap, twice); }
+                    }
                     v.setTag(null);
                     return true;
             }
@@ -160,6 +172,7 @@ public class OverlayService extends Service {
         boolean show = Hub.get(this).flag("show", true);
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent toggle = PendingIntent.getService(this, 1, new Intent(this, OverlayService.class).setAction(TOGGLE), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent next = PendingIntent.getService(this, 3, new Intent(this, OverlayService.class).setAction(NEXT), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop = PendingIntent.getService(this, 2, new Intent(this, OverlayService.class).setAction(STOP), PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CH)
                 .setSmallIcon(R.drawable.ic_note)
@@ -167,6 +180,7 @@ public class OverlayService extends Service {
                 .setContentText(show ? "Показан" : "Спрятан")
                 .setContentIntent(open)
                 .setOngoing(true)
+                .addAction(new Notification.Action.Builder(null, "Дальше", next).build())
                 .addAction(new Notification.Action.Builder(null, show ? "Спрятать" : "Показать", toggle).build())
                 .addAction(new Notification.Action.Builder(null, "Выключить", stop).build())
                 .build();
