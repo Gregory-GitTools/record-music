@@ -1,8 +1,10 @@
 // Переводчик без сети — тот же, что в Atlas (atlas/core/translate.js): движок Bergamot и модели Mozilla
 // с сайта atlas-translate. Пары — через английский: es → en → ru. Файлы хранятся в Cache Storage
-// (пара ~25 МБ, движок ~5 МБ) — второй раз не качаются и работают без сети
+// (core/files.js; пара ~25 МБ, движок ~5 МБ) — второй раз не качаются и работают без сети
+import { model as fetchModel } from "../files.js";
+
 const HOST = "https://gregory-gittools.github.io/atlas-translate/";
-const CACHE = "record-music-models";
+const model = (url, onProgress) => fetchModel(url, { url }, onProgress);
 const PIVOT = "en";
 const code = (lang) => String(lang || "").toLowerCase().split(/[-_]/)[0];
 export const langName = (lang) => { try { return new Intl.DisplayNames(["ru"], { type: "language" }).of(code(lang)) || lang; } catch { return lang; } };
@@ -19,30 +21,6 @@ export function route(from, to) {
   if (index.pairs[`${a}-${b}`]) return [`${a}-${b}`];
   if (index.pairs[`${a}-${PIVOT}`] && index.pairs[`${PIVOT}-${b}`]) return [`${a}-${PIVOT}`, `${PIVOT}-${b}`];
   return null;
-}
-
-// файл с сайта моделей — из кэша или скачать; onProgress(доля 0…1)
-async function model(url, onProgress) {
-  const cache = await caches.open(CACHE);
-  const hit = await cache.match(url);
-  if (hit) return hit.blob();
-  navigator.storage?.persist?.();
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`не скачалось (${res.status})`);
-  const total = Number(res.headers.get("content-length")) || 0;
-  const reader = res.body.getReader();
-  const parts = [];
-  let got = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value);
-    got += value.length;
-    if (total) onProgress?.(got / total);
-  }
-  const blob = new Blob(parts);
-  await cache.put(url, new Response(blob));
-  return blob;
 }
 
 async function files(from, to, onProgress) {

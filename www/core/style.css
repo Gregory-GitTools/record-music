@@ -71,6 +71,7 @@ button, select { font: inherit; color: inherit; }
   padding: 6px 16px 20px; background: var(--panel); border-radius: 16px 16px 0 0; box-shadow: var(--shadow);
 }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 600; }
+.sheet-sub { margin-top: 14px; padding: 8px 0 4px; font-size: 15px; font-weight: 600; }
 .opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; border-top: 1px solid var(--line); }
 .opt > span:first-child { color: var(--muted); }
 .chips { display: flex; gap: 6px; }

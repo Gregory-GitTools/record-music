@@ -143,6 +143,19 @@ final class Hub {
         return o.toString();
     }
 
+    /** {позиция мс, 1 — играет} — для голоса перевода (Voice) */
+    long[] now() {
+        MediaController c = ctrl;
+        PlaybackState p = c == null ? null : c.getPlaybackState();
+        if (p == null) return new long[]{0, 0};
+        boolean playing = p.getState() == PlaybackState.STATE_PLAYING;
+        long pos = p.getPosition();
+        if (playing && p.getLastPositionUpdateTime() > 0) {
+            pos += (long) ((SystemClock.elapsedRealtime() - p.getLastPositionUpdateTime()) * p.getPlaybackSpeed());
+        }
+        return new long[]{Math.max(0, pos), playing ? 1 : 0};
+    }
+
     private static String str(MediaMetadata m, String... keys) {
         for (String k : keys) {
             CharSequence v = m.getText(k);

@@ -166,6 +166,7 @@ public class OverlayService extends Service {
     public void onDestroy() {
         running = false;
         hub.unwatchSettings(onSettings);
+        Voice.get(this).stop();
         if (bubble != null) wm.removeView(bubble);
         if (web != null) { wm.removeView(web); Web.drop(web); }
         super.onDestroy();

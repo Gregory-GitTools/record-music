@@ -3,8 +3,8 @@
 const native = window.RM;
 export const isApp = !!native;
 
-const subs = { state: [], settings: [], translated: [] };
-// телефон присылает: rmPush("state" | "settings" | "translated", данные)
+const subs = { state: [], settings: [], translated: [], voices: [] };
+// телефон присылает: rmPush("state" | "settings" | "translated" | "voices", данные)
 window.rmPush = (kind, data) => subs[kind]?.forEach((f) => f(data));
 export const on = (kind, f) => subs[kind].push(f);
 
@@ -18,6 +18,9 @@ export const DEFAULTS = {
   pin: null, // { title, artist, duration } — текст этой песни, пока играет −1 (минусовка)
   shift: {}, // сдвиг текста по песням, с: { "artist|title": 0.5 }
   from: {}, // язык песни, выбранный вручную: { "artist|title": "es" }
+  // голос перевода: id — "tts:<голос телефона>" ("tts:" — обычный для языка) или "piper:<голос Piper>";
+  // pitch — тембр, rate — скорость, volume — громкость 0…1, duck — приглушать музыку, when — "pause" | "start"
+  voice: { on: false, id: "tts:", pitch: 1, rate: 1, volume: 1, duck: true, when: "pause" },
 };
 
 // ---- демо-плеер: песня идёт по часам ----

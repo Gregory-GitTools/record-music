@@ -56,6 +56,15 @@
     <div class="opt"><span>Язык песни</span><select id="from"></select></div>
     <div class="opt"><span>Перевод на</span><select id="to"></select></div>
     <div class="opt"><span>Сдвиг текста</span><span class="step"><button class="btn small" id="shift-minus">−</button><b id="shift"></b><button class="btn small" id="shift-plus">+</button></span></div>
+    <div class="sheet-sub">Голос перевода</div>
+    <div class="opt"><span>Читать</span><span class="chips"><button class="chip" data-von="1">Да</button><button class="chip" data-von="0">Нет</button></span></div>
+    <div class="opt"><span>Голос</span><select id="voice"></select></div>
+    <div class="opt"><span>Тембр</span><span class="step"><button class="btn small" id="pitch-minus">−</button><b id="pitch"></b><button class="btn small" id="pitch-plus">+</button></span></div>
+    <div class="opt"><span>Скорость</span><span class="step"><button class="btn small" id="rate-minus">−</button><b id="rate"></b><button class="btn small" id="rate-plus">+</button></span></div>
+    <div class="opt"><span>Громкость</span><span class="step"><button class="btn small" id="vol-minus">−</button><b id="vol"></b><button class="btn small" id="vol-plus">+</button></span></div>
+    <div class="opt"><span>Музыка под голосом</span><span class="chips"><button class="chip" data-duck="1">Тише</button><button class="chip" data-duck="0">Как есть</button></span></div>
+    <div class="opt"><span>Когда</span><span class="chips"><button class="chip" data-when="pause">В паузы</button><button class="chip" data-when="start">Сразу</button></span></div>
+    <div class="opt"><span id="voice-state"></span><button class="chip" id="sample">Проба</button></div>
   </div>
 
   <div class="toast" id="toast" hidden></div>

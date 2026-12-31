@@ -69,6 +69,9 @@ await shot("app-40s.png");
 await run(`document.getElementById("settings-btn").click()`);
 await sleep(300);
 await shot("app-settings.png");
+await run(`document.getElementById("sheet").scrollTop = 9999`);
+await sleep(300);
+await shot("app-settings-voice.png");
 
 // текст поверх экрана — на подложке-«видео»
 await send("Page.navigate", { url: BASE + "overlay.html" });

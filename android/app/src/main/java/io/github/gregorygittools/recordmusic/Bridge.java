@@ -32,6 +32,11 @@ final class Bridge {
     @JavascriptInterface public void openAccess() { hub.openAccess(); }
     @JavascriptInterface public void openPlayer() { hub.openPlayer(); }
     @JavascriptInterface public void search(String q) { hub.search(q); }
+    @JavascriptInterface public String ttsVoices(String lang) { return Voice.get(ctx).voices(lang); }
+    @JavascriptInterface public void voiceCues(String json) { Voice.get(ctx).cues(json); }
+    @JavascriptInterface public void voiceClip(String sig, int k, String b64) { Voice.get(ctx).clip(sig, k, b64); }
+    @JavascriptInterface public void voiceSay(String text) { Voice.get(ctx).sample(text); }
+    @JavascriptInterface public void voicePlay(String b64) { Voice.get(ctx).sampleClip(b64); }
     @JavascriptInterface public boolean overlayOn() { return OverlayService.running; }
 
     @JavascriptInterface

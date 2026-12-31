@@ -7,8 +7,12 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.view.WindowInsets;
 import android.webkit.WebView;
+import android.widget.FrameLayout;
 
-/** Окно приложения: www/index.html во весь экран, под системными строками */
+/**
+ * Окно приложения: www/index.html между системными строками. Отступы — у рамки вокруг WebView:
+ * сам WebView свои отступы не учитывает, и страница уходила под строку состояния и кнопки
+ */
 public class MainActivity extends Activity {
     private WebView web;
 
@@ -17,7 +21,10 @@ public class MainActivity extends Activity {
         super.onCreate(saved);
         web = Web.make(this, "index.html", new Bridge(this));
         web.setBackgroundColor(Color.parseColor("#1b1b1f"));
-        web.setOnApplyWindowInsetsListener((v, ins) -> {
+        FrameLayout box = new FrameLayout(this);
+        box.setBackgroundColor(Color.parseColor("#1b1b1f"));
+        box.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        box.setOnApplyWindowInsetsListener((v, ins) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets b = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
                 v.setPadding(b.left, b.top, b.right, b.bottom);
@@ -26,7 +33,7 @@ public class MainActivity extends Activity {
             }
             return WindowInsets.CONSUMED;
         });
-        setContentView(web);
+        setContentView(box);
         Hub.get(this).connect();
     }
 

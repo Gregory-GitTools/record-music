@@ -1,0 +1,85 @@
+// Голос перевода — закадровый, поверх песни: строка спета (в паузу) или только началась — голос читает её перевод.
+// Когда читать, решает телефон (Voice.java) по секунде плеера — и при погасшем экране. Отсюда ему уходят
+// «реплики» (секунда + текст), а для голосов Piper — готовый звук каждой реплики (WAV)
+import * as rm from "./bridge.js";
+import { VOICES, COUNTRY, synth, wav } from "./voice-piper.js";
+
+export const SAMPLE = "Проверка голоса. Так будет звучать перевод.";
+const SAMPLES = { en: "Voice check. This is how the translation will sound.", et: "Hääle proov. Nii kõlab tõlge." };
+
+// голоса Piper для языка перевода: [{ id: "piper:ru_RU-ruslan-medium", name }]
+export function piperVoices(lang) {
+  if (lang === "ru") return VOICES.map((v) => ({ id: "piper:" + v.id, name: v.name }));
+  const c = COUNTRY[lang];
+  return c ? [{ id: "piper:" + c.id, name: c.speaker || c.id.split("-")[1] }] : [];
+}
+
+// голоса телефона: [{ id: "tts:<имя>", name }] — список даёт Android, пока движок речи не готов — пустой
+export function phoneVoices(lang) {
+  let list = [];
+  try { list = JSON.parse(rm.call("ttsVoices", lang) || "[]"); } catch { /* нет телефона */ }
+  // «…-language» — тот же обычный голос; у голоса из сети есть такой же без сети — берём его
+  list = list.filter((v) => !/-language$/.test(v.name) && !(v.network && list.some((x) => !x.network && x.name === v.name.replace(/-network$/, "-local"))));
+  return list.map((v, i) => ({ id: "tts:" + v.name, name: `Голос ${i + 1}${v.network ? " (сеть)" : ""}` }));
+}
+
+async function base64(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+// проба голоса из настроек (кнопка «Проба»)
+export async function sample(set, onStatus) {
+  const v = { ...rm.DEFAULTS.voice, ...set.voice };
+  if (v.id.startsWith("piper:") && !piperVoices(set.to).some((p) => p.id === v.id)) v.id = "tts:";
+  const text = SAMPLES[set.to] || SAMPLE;
+  if (v.id.startsWith("piper:")) {
+    const clip = await synth(text, v.id.slice(6), (f, what) => onStatus?.(`Скачиваю голос (${what}) — ${Math.round(f * 100)}%`));
+    onStatus?.("");
+    rm.call("voicePlay", await base64(wav(clip)));
+  } else rm.call("voiceSay", text);
+}
+
+// реплики песни → телефону; song — createSong() окна, которое читает (текст поверх экрана)
+export function createVoice(song) {
+  let sent = null, job = 0;
+
+  function update() {
+    const v = { ...rm.DEFAULTS.voice, ...song.set.voice };
+    if (v.id.startsWith("piper:") && !piperVoices(song.set.to).some((p) => p.id === v.id)) v.id = "tts:"; // голос другого языка
+    const on = v.on && !!song.lines && song.tr.length > 0;
+    const sig = on ? [song.key, song.set.to, song.shift(), v.when, v.id].join("|") : "";
+    if (sig === sent) return;
+    sent = sig;
+    const my = ++job;
+    if (!on) { rm.call("voiceCues", JSON.stringify({ sig: "", items: [] })); return; }
+    const shift = song.shift();
+    const items = song.lines
+      .map((l, i) => ({ i, t: Math.max(0, Math.round(((v.when === "start" ? l.t : l.end) - shift) * 1000)), text: (song.tr[i] || "").trim() }))
+      .filter((c) => c.text);
+    rm.call("voiceCues", JSON.stringify({ sig, items: items.map(({ t, text }) => ({ t, text })) }));
+    if (v.id.startsWith("piper:")) clips(my, sig, v.id.slice(6), items);
+  }
+
+  // звук реплик Piper — по одной, начиная с той, что поётся сейчас (потом — пропущенные в начале)
+  async function clips(my, sig, id, items) {
+    const now = song.now() * 1000;
+    const first = Math.max(0, items.findIndex((c) => c.t >= now));
+    const order = [...items.keys()].slice(first).concat([...items.keys()].slice(0, first));
+    for (const k of order) {
+      if (my !== job) return;
+      try {
+        const b = await base64(wav(await synth(items[k].text, id)));
+        if (my !== job) return;
+        rm.call("voiceClip", sig, k, b);
+      } catch (e) {
+        song.status ||= `Голос не загрузился: ${e.message}`;
+        return;
+      }
+    }
+  }
+
+  return { update };
+}
