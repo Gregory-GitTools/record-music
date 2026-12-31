@@ -6,14 +6,16 @@
         <item name="android:navigationBarColor">@color/bg</item>
         <item name="android:colorAccent">#6aa9ff</item>
     </style>
-    <!-- кнопка панели в шторке: значок цвета текста шторки (светлая и тёмная тема) -->
+    <!-- кнопка панели в шторке: цвет значка — свой для светлой и тёмной шторки (values-night), а не из темы:
+         Samsung рисовал ?textColorPrimary тёмно-серым на тёмной шторке (1.11) -->
     <style name="PanelBtn">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">48dp</item>
         <item name="android:layout_weight">1</item>
         <item name="android:scaleType">center</item>
-        <item name="android:tint">?android:attr/textColorPrimary</item>
+        <item name="android:tint">@color/panel_icon</item>
         <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
     </style>
     <color name="bg">#1b1b1f</color>
+    <color name="panel_icon">#DE000000</color>
 </resources>
