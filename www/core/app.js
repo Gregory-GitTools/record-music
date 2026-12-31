@@ -175,6 +175,13 @@ const volStep = (d) => {
 };
 $("vol-minus").onclick = () => setVoice({ volume: volStep(-1) });
 $("vol-plus").onclick = () => setVoice({ volume: volStep(1) });
+// поделиться: ссылка на последнюю версию — там файл для установки
+const SHARE = "Record Music — текст песни, перевод и голос поверх YouTube Music и Spotify: https://github.com/Gregory-GitTools/record-music/releases/latest";
+$("share").onclick = async () => {
+  if (rm.isApp) return rm.call("share", SHARE);
+  try { await navigator.share({ text: SHARE }); }
+  catch { await navigator.clipboard?.writeText(SHARE).catch(() => {}); toast("Ссылка скопирована"); }
+};
 $("sample").onclick = async () => {
   if (!rm.isApp) return toast("Голос — в приложении на телефоне");
   try { await sample(song.set, (t) => { $("voice-state").textContent = t; }); }
@@ -221,6 +228,8 @@ const ICONS = {
   dim: "M18.5 12A4.5 4.5 0 0 0 16 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02M5 9v6h4l5 5V4L9 9z",
   when: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16m.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z",
   sample: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m-2 14.5v-9l6 4.5z",
+  share: "M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11A2.99 2.99 0 0 0 21 5a3 3 0 1 0-5.91.7L8.04 9.81A2.99 2.99 0 0 0 3 12a3 3 0 0 0 5.04 2.19l7.12 4.16c-.05.21-.08.43-.08.65a2.92 2.92 0 1 0 2.92-2.92",
+  send: "M2.01 21 23 12 2.01 3 2 10l15 2-15 2z",
 };
 const svg = (d) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.innerHTML = `<path d="${d}"/>`; return s; };
 for (const el of document.querySelectorAll("[data-i]")) el.prepend(svg(ICONS[el.dataset.i]));

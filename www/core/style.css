@@ -91,8 +91,8 @@ button, select { font: inherit; color: inherit; }
 .opt > span:first-child { color: var(--muted); display: flex; align-items: center; gap: 12px; }
 [data-i] > svg { width: 21px; height: 21px; flex: none; fill: currentColor; }
 .sheet-sub[data-i] { display: flex; align-items: center; gap: 12px; }
-#sample[data-i] { display: flex; align-items: center; gap: 6px; }
-#sample > svg { width: 18px; height: 18px; }
+#sample[data-i], #share[data-i] { display: flex; align-items: center; gap: 6px; }
+#sample > svg, #share > svg { width: 18px; height: 18px; }
 .chips { display: flex; gap: 6px; }
 .opt.check { cursor: pointer; }
 .opt.check input { width: 22px; height: 22px; margin: 0 8px 0 0; accent-color: var(--active); cursor: pointer; }

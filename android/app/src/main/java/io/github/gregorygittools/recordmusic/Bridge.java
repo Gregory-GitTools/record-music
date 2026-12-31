@@ -30,6 +30,11 @@ final class Bridge {
     @JavascriptInterface public void setSettings(String json) { hub.setSettings(json); }
     @JavascriptInterface public void translated(String key) { hub.broadcast("translated", JSONObject.quote(key)); }
     @JavascriptInterface public void openAccess() { hub.openAccess(); }
+    /** «Поделиться»: выбор, куда отправить (мессенджер, почта…) */
+    @JavascriptInterface public void share(String text) {
+        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+        ctx.startActivity(Intent.createChooser(send, "Record Music").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
     @JavascriptInterface public void openPlayer(String which) { hub.openPlayer(which); }
     @JavascriptInterface public void search(String q) { hub.search(q); }
     @JavascriptInterface public String players() { return hub.players(); }
