@@ -13,7 +13,6 @@ import android.content.pm.ServiceInfo;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.Icon;
 import android.hardware.input.InputManager;
 import android.os.Build;
 import android.os.IBinder;
@@ -26,6 +25,7 @@ import android.view.WindowManager;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.RemoteViews;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -277,9 +277,20 @@ public class OverlayService extends Service {
         } catch (JSONException e) { return new String[]{"", ""}; }
     }
 
-    private Notification.Action action(int icon, String title, String what, int code) {
-        PendingIntent p = PendingIntent.getService(this, code, new Intent(this, OverlayService.class).setAction(what), PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Action.Builder(Icon.createWithResource(this, icon), title, p).build();
+    private PendingIntent tap(String what, int code) {
+        return PendingIntent.getService(this, code, new Intent(this, OverlayService.class).setAction(what), PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    // значки панели: свои кнопки, а не действия уведомления — Android не прячет их, даже свернув панель
+    private RemoteViews panel(int layout, boolean playing) {
+        RemoteViews v = new RemoteViews(getPackageName(), layout);
+        v.setImageViewResource(R.id.b_play, playing ? R.drawable.ic_pause : R.drawable.ic_play);
+        v.setOnClickPendingIntent(R.id.b_prev, tap(PREV, 1));
+        v.setOnClickPendingIntent(R.id.b_play, tap(PLAY, 2));
+        v.setOnClickPendingIntent(R.id.b_stop, tap(STOP, 3));
+        v.setOnClickPendingIntent(R.id.b_next, tap(NEXT, 4));
+        v.setOnClickPendingIntent(R.id.b_close, tap(CLOSE, 5));
+        return v;
     }
 
     // панель значками (MediaStyle — кнопки без надписей, видны и в свёрнутой панели и на закрытом экране):
@@ -288,6 +299,9 @@ public class OverlayService extends Service {
         String[] song = song();
         boolean playing = hub.now()[1] == 1;
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        RemoteViews big = panel(R.layout.panel_big, playing);
+        big.setTextViewText(R.id.p_title, song[0].isEmpty() ? "Record Music" : song[0]);
+        big.setTextViewText(R.id.p_artist, song[1]);
         return new Notification.Builder(this, CH)
                 .setSmallIcon(R.drawable.ic_note)
                 .setContentTitle(song[0].isEmpty() ? "Record Music" : song[0])
@@ -297,12 +311,11 @@ public class OverlayService extends Service {
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .addAction(action(R.drawable.ic_prev, "Назад", PREV, 1))
-                .addAction(action(playing ? R.drawable.ic_pause : R.drawable.ic_play, playing ? "Пауза" : "Играть", PLAY, 2))
-                .addAction(action(R.drawable.ic_stop, "Стоп", STOP, 3))
-                .addAction(action(R.drawable.ic_next, "Дальше", NEXT, 4))
-                .addAction(action(R.drawable.ic_close, "Закрыть", CLOSE, 5))
-                .setStyle(new Notification.MediaStyle().setShowActionsInCompactView(1, 3, 4))
+                .setCategory(Notification.CATEGORY_TRANSPORT)
+                .setCustomContentView(panel(R.layout.panel, playing))
+                .setCustomBigContentView(big)
+                .setCustomHeadsUpContentView(panel(R.layout.panel, playing))
+                .setStyle(new Notification.DecoratedCustomViewStyle())
                 .build();
     }
 
