@@ -6,45 +6,57 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.Icon;
 import android.hardware.input.InputManager;
-import android.os.SystemClock;
 import android.os.Build;
 import android.os.IBinder;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.WindowManager;
 import android.webkit.WebView;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
+
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /**
  * Текст поверх экрана: прозрачное окно с www/overlay.html над любым приложением (видео YouTube Music, картинка),
- * касания проходят сквозь него. Кружок с нотой — играть/пауза (касание; светится, пока играет), следующая
- * песня (двойное касание), открыть
- * приложение (долгое касание), передвинуть (тянуть). В шторке — «Спрятать»/«Показать» текст и «Выключить»
+ * касания проходят сквозь него. Кружок с нотой — играть/пауза (касание; светится, пока играет), следующая песня
+ * (двойное касание), открыть приложение (долгое касание), передвинуть (тянуть). Пока тянешь — внизу корзина:
+ * поднёс — крышка открылась, отпустил — приложение закрылось.
+ * Или — или: пока открыто окно приложения, кружка и текста поверх экрана нет (служба работает дальше: переводит
+ * и даёт реплики голосу). В шторке и на закрытом экране — панель значками: назад, играть/пауза, дальше,
+ * текст поверх экрана, закрыть приложение
  */
 public class OverlayService extends Service {
     static volatile boolean running;
-    private static final String CH = "overlay";
-    private static final String TOGGLE = "toggle", STOP = "stop", NEXT = "next";
+    private static OverlayService me;
+    private static boolean appOnScreen; // окно приложения открыто — кружок и текст спрятаны
+    private static final String CH = "panel";
+    private static final String PREV = "prev", PLAY = "play", STOP = "stop", NEXT = "next", CLOSE = "close";
 
     private WindowManager wm;
     private WebView web;
-    private ImageView bubble;
+    private ImageView bubble, trash;
     private WindowManager.LayoutParams bubbleLp;
     private Hub hub;
     private SharedPreferences pos;
     private final Runnable onSettings = this::refresh;
-    private final Runnable onState = this::paintBubble;
-    private boolean lit;
-    private long tapAt; // первое касание ждёт второго
+    private final Runnable onState = this::refresh;
+    private boolean lit, near;
+    private int taps; // касаний подряд: решает, когда пауза между ними дольше двойного касания
+    private String shownPanel = "";
 
     @Override public IBinder onBind(Intent i) { return null; }
 
@@ -52,15 +64,24 @@ public class OverlayService extends Service {
     public void onCreate() {
         super.onCreate();
         running = true;
+        me = this;
         hub = Hub.get(this);
         pos = getSharedPreferences("bubble", MODE_PRIVATE);
         wm = getSystemService(WindowManager.class);
         NotificationManager nm = getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(CH, "Текст поверх экрана", NotificationManager.IMPORTANCE_LOW));
+        nm.deleteNotificationChannel("overlay"); // до 1.9: тихая строка, свёрнутая внизу шторки
+        // обычная важность — панель не сворачивается; без звука и дрожи
+        NotificationChannel ch = new NotificationChannel(CH, "Панель плеера", NotificationManager.IMPORTANCE_DEFAULT);
+        ch.setSound(null, null);
+        ch.enableVibration(false);
+        ch.setShowBadge(false);
+        ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        nm.createNotificationChannel(ch);
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         else startForeground(1, notification());
         addText();
         addBubble();
+        place();
         hub.watchSettings(onSettings);
         hub.watchState(onState);
         hub.push();
@@ -69,10 +90,36 @@ public class OverlayService extends Service {
     @Override
     public int onStartCommand(Intent i, int flags, int id) {
         String a = i == null ? null : i.getAction();
-        if (TOGGLE.equals(a)) hub.setFlag("show", !hub.flag("show", true));
+        if (PREV.equals(a)) hub.control("prev", 0);
+        else if (PLAY.equals(a)) hub.control("toggle", 0);
+        else if (STOP.equals(a)) hub.control("stop", 0);
         else if (NEXT.equals(a)) hub.control("next", 0);
-        else if (STOP.equals(a)) { hub.setFlag("overlay", false); stopSelf(); }
+        else if (CLOSE.equals(a)) close(this);
         return START_NOT_STICKY;
+    }
+
+    /** закрыть приложение: корзина или ✕ в панели. Откроют приложение снова — кружок вернётся */
+    static void close(Context c) {
+        Hub h = Hub.get(c);
+        h.setFlag("closed", true);
+        c.stopService(new Intent(c, OverlayService.class));
+        MainActivity.finishAll();
+    }
+
+    /** окно приложения открылось / ушло: или оно, или кружок с текстом поверх экрана */
+    static void appShown(boolean on) {
+        appOnScreen = on;
+        if (me == null) return;
+        me.place();
+        // окно ушло — панель в шторке рисуется заново (разрешение на уведомления могли дать, пока оно было открыто)
+        if (!on) { me.shownPanel = ""; me.refresh(); }
+    }
+
+    private void place() {
+        int v = appOnScreen ? View.GONE : View.VISIBLE;
+        if (bubble != null) bubble.setVisibility(v);
+        // текст — невидимый, а не убранный: страница продолжает переводить и давать реплики голосу
+        if (web != null) web.setVisibility(appOnScreen ? View.INVISIBLE : View.VISIBLE);
     }
 
     private void addText() {
@@ -92,6 +139,14 @@ public class OverlayService extends Service {
         wm.addView(web, lp);
     }
 
+    private GradientDrawable circle(String fill) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.OVAL);
+        bg.setColor(Color.parseColor(fill));
+        bg.setStroke(Math.max(1, Math.round(getResources().getDisplayMetrics().density)), Color.parseColor("#44444d"));
+        return bg;
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     private void addBubble() {
         DisplayMetrics dm = getResources().getDisplayMetrics();
@@ -109,9 +164,9 @@ public class OverlayService extends Service {
         int slop = ViewConfiguration.get(this).getScaledTouchSlop();
         long longMs = ViewConfiguration.getLongPressTimeout();
         Runnable longPress = () -> { bubble.setTag("long"); hub.openApp(); };
-        // касание — играть/пауза; второе касание вслед (двойное) — следующая песня
+        // касание — играть/пауза, двойное — следующая песня, тройное — предыдущая
         long twice = ViewConfiguration.getDoubleTapTimeout();
-        Runnable tap = () -> { tapAt = 0; hub.control("toggle", 0); };
+        Runnable tap = () -> { int n = taps; taps = 0; hub.control(n == 1 ? "toggle" : n == 2 ? "next" : "prev", 0); };
         bubble.setOnTouchListener((v, e) -> {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
@@ -123,24 +178,28 @@ public class OverlayService extends Service {
                     float[] s = (float[]) v.getTag();
                     float dx = e.getRawX() - s[0], dy = e.getRawY() - s[1];
                     if (s.length == 4 && Math.hypot(dx, dy) < slop) return true;
-                    if (s.length == 4) { v.removeCallbacks(longPress); v.setTag(new float[]{s[0], s[1], s[2], s[3], 1}); }
+                    if (s.length == 4) { v.removeCallbacks(longPress); v.setTag(new float[]{s[0], s[1], s[2], s[3], 1}); showTrash(); }
                     bubbleLp.x = Math.round(s[2] + dx);
                     bubbleLp.y = Math.round(s[3] + dy);
                     wm.updateViewLayout(v, bubbleLp);
+                    nearTrash(e.getRawX(), e.getRawY());
                     return true;
                 }
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
                     v.removeCallbacks(longPress);
                     Object t = v.getTag();
-                    if (t instanceof float[] && ((float[]) t).length == 5) pos.edit().putInt("x", bubbleLp.x).putInt("y", bubbleLp.y).apply();
-                    else if (t instanceof float[] && e.getActionMasked() == MotionEvent.ACTION_UP) {
-                        long now = SystemClock.uptimeMillis();
-                        v.removeCallbacks(tap);
-                        if (tapAt > 0 && now - tapAt <= twice) { tapAt = 0; hub.control("next", 0); }
-                        else { tapAt = now; v.postDelayed(tap, twice); }
-                    }
                     v.setTag(null);
+                    if (t instanceof float[] && ((float[]) t).length == 5) {
+                        boolean drop = near && e.getActionMasked() == MotionEvent.ACTION_UP;
+                        hideTrash();
+                        if (drop) { close(this); return true; }
+                        pos.edit().putInt("x", bubbleLp.x).putInt("y", bubbleLp.y).apply();
+                    } else if (t instanceof float[] && e.getActionMasked() == MotionEvent.ACTION_UP) {
+                        v.removeCallbacks(tap);
+                        taps++;
+                        v.postDelayed(tap, twice);
+                    }
                     return true;
             }
             return false;
@@ -149,8 +208,55 @@ public class OverlayService extends Service {
         refresh();
     }
 
+    // ---- корзина: появляется, пока кружок тянут ----
+    private void showTrash() {
+        if (trash != null) return;
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        // окно с запасом: увеличенная (×1.25) корзина не обрезается его краями
+        int size = Math.round(60 * dm.density), box = Math.round(80 * dm.density), pad = Math.round(14 * dm.density);
+        trash = new ImageView(this);
+        trash.setImageResource(R.drawable.ic_trash);
+        trash.setPadding(pad, pad, pad, pad);
+        trash.setBackground(circle("#26262c"));
+        FrameLayout frame = new FrameLayout(this);
+        frame.addView(trash, new FrameLayout.LayoutParams(size, size, Gravity.CENTER));
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(box, box, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        lp.y = Math.round(46 * dm.density);
+        near = false;
+        wm.addView(frame, lp);
+    }
+
+    // палец рядом с корзиной — крышка открыта, корзина крупнее и красная
+    private void nearTrash(float x, float y) {
+        if (trash == null || !trash.isAttachedToWindow()) return;
+        int[] at = new int[2];
+        trash.getLocationOnScreen(at);
+        float cx = at[0] + trash.getWidth() / 2f, cy = at[1] + trash.getHeight() / 2f;
+        boolean n = Math.hypot(x - cx, y - cy) < 90 * getResources().getDisplayMetrics().density;
+        if (n == near) return;
+        near = n;
+        trash.setImageResource(n ? R.drawable.ic_trash_open : R.drawable.ic_trash);
+        trash.setBackground(circle(n ? "#9c3b3b" : "#26262c"));
+        trash.animate().scaleX(n ? 1.25f : 1f).scaleY(n ? 1.25f : 1f).setDuration(120).start();
+    }
+
+    private void hideTrash() {
+        if (trash == null) return;
+        wm.removeView((View) trash.getParent());
+        trash = null;
+        near = false;
+    }
+
     private void refresh() {
         paintBubble();
+        // панель — заново, только когда в ней что-то поменялось (песня, играет / пауза, текст показан)
+        String[] song = song();
+        boolean playing = hub.now()[1] == 1;
+        String sig = song[0] + "|" + song[1] + "|" + playing;
+        if (sig.equals(shownPanel)) return;
+        shownPanel = sig;
         getSystemService(NotificationManager.class).notify(1, notification());
     }
 
@@ -160,38 +266,54 @@ public class OverlayService extends Service {
         boolean on = hub.now()[1] == 1;
         if (on == lit && bubble.getBackground() != null) return;
         lit = on;
-        GradientDrawable bg = new GradientDrawable();
-        bg.setShape(GradientDrawable.OVAL);
-        bg.setColor(Color.parseColor(on ? "#2f4a6e" : "#26262c"));
-        bg.setStroke(Math.max(1, Math.round(getResources().getDisplayMetrics().density)), Color.parseColor("#44444d"));
-        bubble.setBackground(bg);
+        bubble.setBackground(circle(on ? "#2f4a6e" : "#26262c"));
         bubble.setContentDescription(on ? "Пауза" : "Играть");
     }
 
+    private String[] song() {
+        try {
+            JSONObject o = new JSONObject(hub.state());
+            return new String[]{o.optString("title", ""), o.optString("artist", "")};
+        } catch (JSONException e) { return new String[]{"", ""}; }
+    }
+
+    private Notification.Action action(int icon, String title, String what, int code) {
+        PendingIntent p = PendingIntent.getService(this, code, new Intent(this, OverlayService.class).setAction(what), PendingIntent.FLAG_IMMUTABLE);
+        return new Notification.Action.Builder(Icon.createWithResource(this, icon), title, p).build();
+    }
+
+    // панель значками (MediaStyle — кнопки без надписей, видны и в свёрнутой панели и на закрытом экране):
+    // назад, играть/пауза, дальше, текст поверх экрана, закрыть приложение
     private Notification notification() {
-        boolean show = Hub.get(this).flag("show", true);
+        String[] song = song();
+        boolean playing = hub.now()[1] == 1;
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent toggle = PendingIntent.getService(this, 1, new Intent(this, OverlayService.class).setAction(TOGGLE), PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent next = PendingIntent.getService(this, 3, new Intent(this, OverlayService.class).setAction(NEXT), PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent stop = PendingIntent.getService(this, 2, new Intent(this, OverlayService.class).setAction(STOP), PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CH)
                 .setSmallIcon(R.drawable.ic_note)
-                .setContentTitle("Текст поверх экрана")
-                .setContentText(show ? "Показан" : "Спрятан")
+                .setContentTitle(song[0].isEmpty() ? "Record Music" : song[0])
+                .setContentText(song[1])
                 .setContentIntent(open)
                 .setOngoing(true)
-                .addAction(new Notification.Action.Builder(null, "Дальше", next).build())
-                .addAction(new Notification.Action.Builder(null, show ? "Спрятать" : "Показать", toggle).build())
-                .addAction(new Notification.Action.Builder(null, "Выключить", stop).build())
+                .setOnlyAlertOnce(true)
+                .setShowWhen(false)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .addAction(action(R.drawable.ic_prev, "Назад", PREV, 1))
+                .addAction(action(playing ? R.drawable.ic_pause : R.drawable.ic_play, playing ? "Пауза" : "Играть", PLAY, 2))
+                .addAction(action(R.drawable.ic_stop, "Стоп", STOP, 3))
+                .addAction(action(R.drawable.ic_next, "Дальше", NEXT, 4))
+                .addAction(action(R.drawable.ic_close, "Закрыть", CLOSE, 5))
+                .setStyle(new Notification.MediaStyle().setShowActionsInCompactView(1, 3, 4))
                 .build();
     }
 
     @Override
     public void onDestroy() {
         running = false;
+        if (me == this) me = null;
         hub.unwatchSettings(onSettings);
         hub.unwatchState(onState);
         Voice.get(this).stop();
+        hideTrash();
         if (bubble != null) wm.removeView(bubble);
         if (web != null) { wm.removeView(web); Web.drop(web); }
         super.onDestroy();

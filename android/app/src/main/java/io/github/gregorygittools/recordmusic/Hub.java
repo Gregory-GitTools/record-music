@@ -187,6 +187,7 @@ final class Hub {
                 break;
             case "next": t.skipToNext(); break;
             case "prev": t.skipToPrevious(); break;
+            case "stop": t.stop(); break;
             case "seek": t.seekTo((long) ms); break;
         }
     }
@@ -222,26 +223,66 @@ final class Hub {
 
     // ---- YouTube Music ----
     /** −1: поиск в том плеере, что играет (Spotify — у него, иначе — YouTube Music) */
-    // плееры: окно приложения (кнопки на пустом экране), пакет, поиск в нём (−1), его сайт
+    // плееры: кнопка в окне приложения, пакет, поиск на его сайте (−1, если плеер не играет по запросу), имя
     private static final String[][] PLAYERS = {
-            { "ytm", YTM, "https://music.youtube.com/search?q=" },
-            { "spotify", SPOTIFY, "https://open.spotify.com/search/" },
-            { "apple", "com.apple.android.music", "https://music.apple.com/search?term=" },
-            { "tidal", "com.aspiro.tidal", "https://listen.tidal.com/search?q=" },
-            { "qobuz", "com.qobuz.music", "https://play.qobuz.com/search?q=" },
-            { "deezer", "deezer.android.app", "https://www.deezer.com/search/" },
-            { "amazon", "com.amazon.mp3", "https://music.amazon.com/search/" },
+            { "ytm", YTM, "https://music.youtube.com/search?q=", "YouTube Music" },
+            { "spotify", SPOTIFY, "https://open.spotify.com/search/", "Spotify" },
+            { "apple", "com.apple.android.music", "https://music.apple.com/search?term=", "Apple Music" },
+            { "tidal", "com.aspiro.tidal", "https://listen.tidal.com/search?q=", "Tidal" },
+            { "qobuz", "com.qobuz.music", "https://play.qobuz.com/search?q=", "Qobuz" },
+            { "deezer", "deezer.android.app", "https://www.deezer.com/search/", "Deezer" },
+            { "amazon", "com.amazon.mp3", "https://music.amazon.com/search/", "Amazon Music" },
     };
 
-    /** искать в том плеере, что играет (незнакомый плеер — YouTube Music): его приложение, иначе сайт */
+    /**
+     * −1: включить минусовку сразу в том плеере, что играет (незнакомый плеер — YouTube Music).
+     * Плеер умеет «играть по запросу» — сам находит и играет; иначе — то же через Android
+     * (как голосовой помощник: «включи … в YouTube Music»); последнее — поиск на его сайте
+     */
     void search(String q) {
         MediaController c = ctrl;
         String[] p = PLAYERS[0];
         if (c != null) for (String[] x : PLAYERS) if (x[1].equals(c.getPackageName())) p = x;
+        PlaybackState st = c == null ? null : c.getPlaybackState();
+        if (st != null && p[1].equals(c.getPackageName()) && (st.getActions() & PlaybackState.ACTION_PLAY_FROM_SEARCH) != 0) {
+            c.getTransportControls().playFromSearch(q, new android.os.Bundle());
+            return;
+        }
+        Intent play = new Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
+                .putExtra(android.provider.MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
+                .putExtra(android.app.SearchManager.QUERY, q).setPackage(p[1]);
         String web = p[2] + Uri.encode(q);
-        Intent own = SPOTIFY.equals(p[1]) ? new Intent(Intent.ACTION_VIEW, Uri.parse("spotify:search:" + Uri.encode(q)))
-                : new Intent(Intent.ACTION_VIEW, Uri.parse(web));
-        start(own.setPackage(p[1]), new Intent(Intent.ACTION_VIEW, Uri.parse(web)));
+        start(play, new Intent(Intent.ACTION_VIEW, Uri.parse(web)));
+    }
+
+    /** плееры для выбора: [{id, name, on — стоит на телефоне, icon — его значок (data:), now — играет}] */
+    String players() {
+        org.json.JSONArray out = new org.json.JSONArray();
+        android.content.pm.PackageManager pm = ctx.getPackageManager();
+        MediaController c = ctrl;
+        for (String[] x : PLAYERS) {
+            JSONObject o = new JSONObject();
+            try {
+                o.put("id", x[0]).put("name", x[3]).put("now", c != null && x[1].equals(c.getPackageName()));
+                try {
+                    android.graphics.drawable.Drawable d = pm.getApplicationIcon(x[1]);
+                    o.put("on", true).put("icon", png(d));
+                } catch (android.content.pm.PackageManager.NameNotFoundException e) { o.put("on", false); }
+            } catch (JSONException ignored) { }
+            out.put(o);
+        }
+        return out.toString();
+    }
+
+    private static String png(android.graphics.drawable.Drawable d) {
+        int n = 96;
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas cv = new android.graphics.Canvas(b);
+        d.setBounds(0, 0, n, n);
+        d.draw(cv);
+        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+        b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bo);
+        return "data:image/png;base64," + android.util.Base64.encodeToString(bo.toByteArray(), android.util.Base64.NO_WRAP);
     }
 
     /** открыть плеер ("ytm", "spotify", "apple", …); нет на телефоне — его страница в Google Play */

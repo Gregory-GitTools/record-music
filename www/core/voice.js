@@ -70,10 +70,13 @@ export async function sample(set, onStatus) {
 }
 
 // реплики песни → телефону; song — createSong() окна, которое читает (текст поверх экрана)
-export function createVoice(song) {
+// active() — давать ли реплики из этого окна: окно приложения даёт их, только пока нет текста поверх экрана
+// (иначе — он, даже спрятанный: или окно приложения, или текст поверх экрана)
+export function createVoice(song, { active = () => true } = {}) {
   let sent = null, job = 0;
 
   function update() {
+    if (!active()) { sent = null; job++; return; }
     const v = { ...rm.DEFAULTS.voice, ...song.set.voice, id: voiceId(song.set) };
     const on = v.on && !!song.lines && song.tr.length > 0;
     const sig = on ? [song.key, song.set.to, song.shift(), v.when, v.id].join("|") : "";

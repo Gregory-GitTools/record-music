@@ -12,7 +12,8 @@ export function songOf(video) {
   const dash = title.match(/^(.+?)\s+[-–—]\s+(.+)$/);
   if (dash) { artist = dash[1].trim(); title = dash[2]; }
   title = title.replace(JUNK, "").replace(FEAT, "").replace(/\s*\|.*$/, "").replace(/["“”]/g, "").trim();
-  artist = artist.replace(FEAT, "").split(/\s+(?:x|×|&)\s+|\s*,\s*/)[0].trim();
+  // несколько исполнителей: «A & B», «A, B», «A x B»; YouTube Music пишет по-русски «A и B»
+  artist = artist.replace(FEAT, "").split(/\s+(?:x|×|&|и|and|y|e|et|und)\s+|\s*,\s*/i)[0].trim();
   return { title, artist };
 }
 
@@ -50,11 +51,14 @@ function pick(list, song, duration) {
     else if (!r.plainLyrics) s -= 1000;
     if (duration && r.duration) s -= Math.min(60, Math.abs(r.duration - duration) * 3);
     if (norm(r.trackName) === norm(song.title)) s += 30;
+    // исполнитель известен и не совпал — это чужая песня с тем же названием: её строки бегут не в такт.
+    // Чужой текст хуже, чем никакого
     if (norm(r.artistName).includes(norm(song.artist)) || norm(song.artist).includes(norm(r.artistName))) s += 20;
+    else if (song.artist) s -= 200;
     return s;
   };
   const best = list.map((r) => [r, score(r)]).sort((a, b) => b[1] - a[1])[0];
-  return best && best[1] > -100 ? best[0] : null;
+  return best && best[1] > -50 ? best[0] : null;
 }
 
 const ask = (path, params) => fetch(API + path + "?" + new URLSearchParams(params)).then((r) => (r.ok ? r.json() : [])).catch(() => []);

@@ -52,12 +52,13 @@ export function createSong({ canTranslate = () => true, onChange = () => {} } = 
     me.lines = null; me.plain = []; me.tr = []; me.from = null;
     if (!src) return status("");
     status("Ищу текст…");
-    let found = load("rm-ly:" + k);
+    // rm-ly2: найденное прежним поиском (мог взять чужую песню) — найти заново
+    let found = load("rm-ly2:" + k);
     if (!found || (found.none && Date.now() - found.at > DAY)) {
       found = await findLyrics({ title: src.title, author: src.artist }, (src.duration || 0) / 1000);
       if (me.key !== k) return;
       found = found || { none: true, at: Date.now() };
-      save("rm-ly:" + k, found);
+      save("rm-ly2:" + k, found);
     }
     if (me.key !== k) return;
     if (found.none) return status("Текста не нашлось");

@@ -72,6 +72,11 @@ await shot("app-settings.png");
 await run(`document.getElementById("sheet").scrollTop = 9999`);
 await sleep(300);
 await shot("app-settings-voice.png");
+// меню плеера: плитки приложений (одно меню за раз — настройки закрываются)
+await run(`document.getElementById("player-btn").click()`);
+await sleep(300);
+await shot("app-player.png");
+await run(`document.querySelector("#player-sheet [data-close]").click()`);
 // пустой экран (ничего не играет): кнопки плееров
 await run(`document.getElementById("sheet").hidden = true; document.getElementById("lyrics").hidden = true; document.getElementById("idle").hidden = false`);
 await sleep(300);

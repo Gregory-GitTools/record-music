@@ -32,6 +32,7 @@ final class Bridge {
     @JavascriptInterface public void openAccess() { hub.openAccess(); }
     @JavascriptInterface public void openPlayer(String which) { hub.openPlayer(which); }
     @JavascriptInterface public void search(String q) { hub.search(q); }
+    @JavascriptInterface public String players() { return hub.players(); }
     @JavascriptInterface public String ttsVoices(String lang) { return Voice.get(ctx).voices(lang); }
     @JavascriptInterface public void voiceCues(String json) { Voice.get(ctx).cues(json); }
     @JavascriptInterface public void voiceClip(String sig, int k, String b64) { Voice.get(ctx).clip(sig, k, b64); }
@@ -60,7 +61,8 @@ final class Bridge {
     // окно поверх экрана было включено, а сейчас не работает (приложение обновилось) — включить снова.
     // Не записано (до 1.8) — включено, если окну поверх экрана разрешено: это разрешение дают, только включая его
     static void resumeOverlay(Context ctx) {
-        if (Hub.get(ctx).flag("overlay", true) && !OverlayService.running && Settings.canDrawOverlays(ctx)) startOverlay(ctx);
+        Hub h = Hub.get(ctx);
+        if (h.flag("overlay", true) && !h.flag("closed", false) && !OverlayService.running && Settings.canDrawOverlays(ctx)) startOverlay(ctx);
     }
 
     static void startOverlay(Context ctx) {
