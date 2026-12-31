@@ -18,6 +18,8 @@ final class Bridge {
     private final Hub hub;
     /** включить текст поверх экрана, как только выдано разрешение (MainActivity.onResume) */
     static volatile boolean wantOverlay;
+    /** после разрешения ещё и уйти на рабочий стол (кнопка-нотка в окне) */
+    static volatile boolean wantDesktop;
 
     Bridge(Context ctx) {
         this.ctx = ctx;
@@ -47,6 +49,16 @@ final class Bridge {
     @JavascriptInterface public void checkUpdate() { Updater.get(ctx).check(); }
     @JavascriptInterface public void installUpdate() { Updater.get(ctx).install(); }
     @JavascriptInterface public boolean overlayOn() { return OverlayService.running; }
+
+    /** нотка в окне: окно уходит, нотка и текст — поверх рабочего стола */
+    @JavascriptInterface
+    public void toDesktop() {
+        hub.main.post(() -> {
+            if (!Settings.canDrawOverlays(ctx)) wantDesktop = true;
+            overlay(true);
+            if (Settings.canDrawOverlays(ctx) && ctx instanceof Activity) ((Activity) ctx).moveTaskToBack(true);
+        });
+    }
 
     @JavascriptInterface
     public void overlay(boolean on) {

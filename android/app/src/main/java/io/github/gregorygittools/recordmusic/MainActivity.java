@@ -65,7 +65,10 @@ public class MainActivity extends Activity {
         super.onResume();
         // вернулся из настроек: доступ к музыке выдан — подключиться; окно поверх экрана разрешено — включить
         Hub.get(this).connect();
-        if (Bridge.wantOverlay && Settings.canDrawOverlays(this)) Bridge.startOverlay(this);
+        if (Bridge.wantOverlay && Settings.canDrawOverlays(this)) {
+            Bridge.startOverlay(this);
+            if (Bridge.wantDesktop) { Bridge.wantDesktop = false; moveTaskToBack(true); }
+        }
         else Bridge.resumeOverlay(this);
     }
 

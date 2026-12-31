@@ -18,6 +18,7 @@ import android.os.Build;
 import android.os.IBinder;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -163,22 +164,29 @@ public class OverlayService extends Service {
         bubbleLp.y = pos.getInt("y", dm.heightPixels * 2 / 5);
         int slop = ViewConfiguration.get(this).getScaledTouchSlop();
         long longMs = ViewConfiguration.getLongPressTimeout();
-        Runnable longPress = () -> { bubble.setTag("long"); hub.openApp(); };
-        // касание — играть/пауза, двойное — следующая песня, тройное — предыдущая
+        // удержание — всегда перетаскивание, корзина сразу, даже если кружок ещё не сдвинули
+        Runnable hold = () -> {
+            if (!(bubble.getTag() instanceof float[]) || ((float[]) bubble.getTag()).length != 4) return;
+            float[] s = (float[]) bubble.getTag();
+            bubble.setTag(new float[]{s[0], s[1], s[2], s[3], 1});
+            bubble.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            showTrash();
+        };
+        // касание — играть/пауза, двойное — окно с текстом (без перемотки: её путали с закрытием)
         long twice = ViewConfiguration.getDoubleTapTimeout();
-        Runnable tap = () -> { int n = taps; taps = 0; hub.control(n == 1 ? "toggle" : n == 2 ? "next" : "prev", 0); };
+        Runnable tap = () -> { taps = 0; hub.control("toggle", 0); };
         bubble.setOnTouchListener((v, e) -> {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     v.setTag(new float[]{e.getRawX(), e.getRawY(), bubbleLp.x, bubbleLp.y});
-                    v.postDelayed(longPress, longMs);
+                    v.postDelayed(hold, longMs);
                     return true;
                 case MotionEvent.ACTION_MOVE: {
                     if (!(v.getTag() instanceof float[])) return true;
                     float[] s = (float[]) v.getTag();
                     float dx = e.getRawX() - s[0], dy = e.getRawY() - s[1];
                     if (s.length == 4 && Math.hypot(dx, dy) < slop) return true;
-                    if (s.length == 4) { v.removeCallbacks(longPress); v.setTag(new float[]{s[0], s[1], s[2], s[3], 1}); showTrash(); }
+                    if (s.length == 4) { v.removeCallbacks(hold); v.setTag(new float[]{s[0], s[1], s[2], s[3], 1}); showTrash(); }
                     bubbleLp.x = Math.round(s[2] + dx);
                     bubbleLp.y = Math.round(s[3] + dy);
                     wm.updateViewLayout(v, bubbleLp);
@@ -187,7 +195,7 @@ public class OverlayService extends Service {
                 }
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
-                    v.removeCallbacks(longPress);
+                    v.removeCallbacks(hold);
                     Object t = v.getTag();
                     v.setTag(null);
                     if (t instanceof float[] && ((float[]) t).length == 5) {
@@ -197,8 +205,7 @@ public class OverlayService extends Service {
                         pos.edit().putInt("x", bubbleLp.x).putInt("y", bubbleLp.y).apply();
                     } else if (t instanceof float[] && e.getActionMasked() == MotionEvent.ACTION_UP) {
                         v.removeCallbacks(tap);
-                        taps++;
-                        v.postDelayed(tap, twice);
+                        if (++taps == 2) { taps = 0; hub.openApp(); } else v.postDelayed(tap, twice);
                     }
                     return true;
             }
@@ -299,10 +306,7 @@ public class OverlayService extends Service {
         String[] song = song();
         boolean playing = hub.now()[1] == 1;
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-        RemoteViews big = panel(R.layout.panel_big, playing);
-        big.setTextViewText(R.id.p_title, song[0].isEmpty() ? "Record Music" : song[0]);
-        big.setTextViewText(R.id.p_artist, song[1]);
-        return new Notification.Builder(this, CH)
+        Notification.Builder b = new Notification.Builder(this, CH)
                 .setSmallIcon(R.drawable.ic_note)
                 .setContentTitle(song[0].isEmpty() ? "Record Music" : song[0])
                 .setContentText(song[1])
@@ -311,8 +315,23 @@ public class OverlayService extends Service {
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .setCategory(Notification.CATEGORY_TRANSPORT)
-                .setCustomContentView(panel(R.layout.panel, playing))
+                .setCategory(Notification.CATEGORY_TRANSPORT);
+        // как запись трека в Atlas (TrackService.note): на Android 16 — «живое уведомление» (Live Update) — всегда
+        // развёрнуто и не сворачивается (Грегори 2026-12-31: «две панели и обе свёрнуты… одна всегда развёрнутая»).
+        // Вид системный: своей разметки нельзя, кнопок не больше трёх — значки знаками в подписях кнопок
+        if (Build.VERSION.SDK_INT >= 36 && getSystemService(NotificationManager.class).canPostPromotedNotifications()) {
+            android.os.Bundle x = new android.os.Bundle();
+            x.putBoolean("android.requestPromotedOngoing", true); // NotificationCompat.Builder.setRequestPromotedOngoing
+            return b.addExtras(x)
+                    .addAction(new Notification.Action.Builder(null, "⏮︎", tap(PREV, 1)).build())
+                    .addAction(new Notification.Action.Builder(null, playing ? "⏸︎" : "▶︎", tap(PLAY, 2)).build())
+                    .addAction(new Notification.Action.Builder(null, "⏭︎", tap(NEXT, 4)).build())
+                    .build();
+        }
+        RemoteViews big = panel(R.layout.panel_big, playing);
+        big.setTextViewText(R.id.p_title, song[0].isEmpty() ? "Record Music" : song[0]);
+        big.setTextViewText(R.id.p_artist, song[1]);
+        return b.setCustomContentView(panel(R.layout.panel, playing))
                 .setCustomBigContentView(big)
                 .setCustomHeadsUpContentView(panel(R.layout.panel, playing))
                 .setStyle(new Notification.DecoratedCustomViewStyle())

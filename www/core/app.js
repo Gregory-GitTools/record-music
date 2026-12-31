@@ -39,7 +39,6 @@ function render() {
   $("state").textContent = song.status;
   $("play-icon").setAttribute("d", st.playing ? "M6 19h4V5H6zm8-14v14h4V5z" : "M8 5v14l11-7z");
   $("minus").classList.toggle("on", !!s.pin);
-  $("overlay").classList.toggle("on", !!rm.call("overlayOn"));
   document.documentElement.style.setProperty("--size", s.size + "px");
   $("lyrics").classList.toggle("no-tr", !s.tr);
   // текст строим заново, только когда сменилась песня или пришёл перевод
@@ -305,11 +304,10 @@ $("back10").onclick = () => jump(-10);
 $("fwd10").onclick = () => jump(10);
 $("minus").onclick = minus;
 $("access").onclick = () => rm.call("openAccess");
+// нотка: окно уходит, нотка и текст — поверх рабочего стола
 $("overlay").onclick = () => {
-  if (!rm.isApp) return toast("Текст поверх экрана — в приложении на телефоне");
-  const on = !rm.call("overlayOn");
-  rm.call("overlay", on);
-  setTimeout(render, 400);
+  if (!rm.isApp) return toast("Нотка поверх экрана — в приложении на телефоне");
+  rm.call("toDesktop");
 };
 $("track").onclick = (e) => {
   const r = $("track").getBoundingClientRect();
