@@ -99,7 +99,12 @@ function minus() {
 function renderSheet() {
   const s = song.set;
   for (const b of document.querySelectorAll("[data-show]")) b.classList.toggle("on", String(+s.show) === b.dataset.show);
-  for (const b of document.querySelectorAll("[data-place]")) b.classList.toggle("on", s.place === b.dataset.place);
+  $("spot").value = s.spot;
+  // «Специальные возможности» → Record Music: нотка без предупреждения Android
+  $("quiet-row").hidden = !rm.isApp;
+  const quiet = !!rm.call("quietOn");
+  $("quiet").textContent = quiet ? "Убрано" : "Убрать";
+  $("quiet").classList.toggle("on", quiet);
   for (const b of document.querySelectorAll("[data-shade]")) b.classList.toggle("on", String(+s.shade) === b.dataset.shade);
   for (const b of document.querySelectorAll("[data-tr]")) b.classList.toggle("on", String(+s.tr) === b.dataset.tr);
   $("size").textContent = s.size;
@@ -199,7 +204,8 @@ $("to").replaceChildren(...TO.map((c) => new Option(langName(c), c)));
 $("from").onchange = () => perSong("from", $("from").value === "auto" ? null : $("from").value);
 $("to").onchange = () => rm.setSettings({ to: $("to").value });
 for (const b of document.querySelectorAll("[data-show]")) b.onclick = () => rm.setSettings({ show: b.dataset.show === "1" });
-for (const b of document.querySelectorAll("[data-place]")) b.onclick = () => rm.setSettings({ place: b.dataset.place });
+$("quiet").onclick = () => rm.call("openQuiet");
+$("spot").onchange = () => rm.setSettings({ spot: $("spot").value });
 for (const b of document.querySelectorAll("[data-shade]")) b.onclick = () => rm.setSettings({ shade: b.dataset.shade === "1" });
 for (const b of document.querySelectorAll("[data-tr]")) b.onclick = () => rm.setSettings({ tr: b.dataset.tr === "1" });
 $("size-minus").onclick = () => rm.setSettings({ size: Math.max(14, song.set.size - 2) });
@@ -214,6 +220,7 @@ const ICONS = {
   overlay: "M19 7h-8v6h8zm2-4H3a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h18a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2m0 16H3V5h18z",
   size: "M9 4v3h5v12h3V7h5V4zm-6 8h3v7h3v-7h3V9H3z",
   place: "M8 19h3v4h2v-4h3l-4-4zm8-14h-3V1h-2v4H8l4 4zM4 11v2h16v-2z",
+  quiet: "M20 18.69 7.84 6.14 5.27 3.49 4 4.76l2.8 2.8v.01c-.52.99-.8 2.16-.8 3.42v5l-2 2v1h13.73l2 2L21 19.72zM12 22c1.11 0 2-.89 2-2h-4c0 1.11.89 2 2 2m6-7.32V11c0-3.08-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68c-.15.03-.29.08-.42.12-.1.03-.2.07-.3.11h-.01c-.01 0-.01 0-.02.01-.23.09-.46.2-.68.31 0 0-.01 0-.01.01z",
   shade: "M17.66 8 12 2.35 6.34 8A8 8 0 0 0 4 13.64c0 2 .78 4.11 2.34 5.67a8 8 0 0 0 11.32 0A8 8 0 0 0 17.66 8M6 14c.01-2 .62-3.27 1.76-4.4L12 5.27l4.24 4.38C17.38 10.77 17.99 12 18 14z",
   tr: "m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z",
   from: "M12 3v10.55A4 4 0 1 0 14 17V7h4V3z",

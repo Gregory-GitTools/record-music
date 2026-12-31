@@ -11,7 +11,7 @@ export const on = (kind, f) => subs[kind].push(f);
 export const DEFAULTS = {
   show: true, // текст поверх экрана
   size: 26, // строка песни, px; перевод — 0.72 от неё
-  place: "bottom", // bottom | middle | top
+  spot: "near", // место текста поверх экрана: near (у нотки) | top | middle | bottom | left | right; прежнее place не берётся
   tr: true, // перевод под строкой
   to: "ru", // язык перевода (app.js TO)
   shade: true, // тёмная подложка под текстом

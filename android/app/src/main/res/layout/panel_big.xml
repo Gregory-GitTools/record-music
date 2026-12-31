@@ -1,13 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- панель в шторке, развёрнутая: песня и значки; текст — стилями шторки, как в Atlas (note.xml) -->
+<!-- панель в шторке, развёрнутая: песня и ✕ (закрыть) справа вверху, под ними крупные значки;
+     текст — стилями шторки, как в Atlas (note.xml) -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-    <TextView android:id="@+id/p_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" style="@android:style/TextAppearance.Material.Notification.Title" />
-    <TextView android:id="@+id/p_artist" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" style="@android:style/TextAppearance.Material.Notification" />
-    <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:orientation="horizontal" android:gravity="center">
-        <ImageButton android:id="@+id/b_prev" style="@style/PanelBtn" android:src="@drawable/ic_prev" android:contentDescription="Назад" />
-        <ImageButton android:id="@+id/b_play" style="@style/PanelBtn" android:src="@drawable/ic_play" android:contentDescription="Играть" />
-        <ImageButton android:id="@+id/b_stop" style="@style/PanelBtn" android:src="@drawable/ic_stop" android:contentDescription="Стоп" />
-        <ImageButton android:id="@+id/b_next" style="@style/PanelBtn" android:src="@drawable/ic_next" android:contentDescription="Дальше" />
-        <ImageButton android:id="@+id/b_close" style="@style/PanelBtn" android:src="@drawable/ic_close" android:contentDescription="Закрыть" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/p_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" style="@android:style/TextAppearance.Material.Notification.Title" />
+            <TextView android:id="@+id/p_artist" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" style="@android:style/TextAppearance.Material.Notification" />
+        </LinearLayout>
+        <ImageButton android:id="@+id/b_close" style="@style/PanelClose" android:src="@drawable/ic_close" android:contentDescription="Закрыть" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="64dp" android:orientation="horizontal" android:gravity="center">
+            <ImageButton android:id="@+id/b_prev" style="@style/PanelBtnBig" android:src="@drawable/ic_prev" android:contentDescription="Назад" />
+            <ImageButton android:id="@+id/b_play" style="@style/PanelBtnBig" android:src="@drawable/ic_play" android:contentDescription="Играть" />
+            <ImageButton android:id="@+id/b_stop" style="@style/PanelBtnBig" android:src="@drawable/ic_stop" android:contentDescription="Стоп" />
+            <ImageButton android:id="@+id/b_next" style="@style/PanelBtnBig" android:src="@drawable/ic_next" android:contentDescription="Дальше" />
     </LinearLayout>
 </LinearLayout>

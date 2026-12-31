@@ -18,20 +18,56 @@
     body.bottom #box { bottom: 9vh; }
     body.middle #box { top: 50%; transform: translate(-50%, -50%); }
     body.top #box { top: 7vh; }
+    /* справа / слева — столбиком у края, по высоте посередине */
+    body.left #box, body.right #box { top: 50%; transform: translateY(-50%); max-width: 46vw; width: auto; }
+    body.left #box { left: 12px; text-align: left; }
+    body.right #box { left: auto; right: 12px; text-align: right; }
+    /* у нотки: над ней (у верха экрана — под ней), место считает place() */
+    body.near #box { transform: none; }
+    #head { font-size: calc(var(--size) * 0.55); font-weight: 600; color: #fff; text-shadow: var(--outline); opacity: 0.9; margin-bottom: 2px; }
+    #head:empty { display: none; }
     .nxt .o { font-size: calc(var(--size) * 0.7); opacity: 0.75; }
     .nxt .tr { display: none; }
     .cur, .nxt { min-height: 1px; }
   </style>
 </head>
 <body class="bottom">
-  <div id="box" class="off"><div class="cur" id="cur"></div><div class="nxt" id="nxt"></div></div>
+  <div id="box" class="off"><div id="head"></div><div class="cur" id="cur"></div><div class="nxt" id="nxt"></div></div>
   <script type="module">
     import { createSong } from "./core/song.js";
     import { lineEl, paint } from "./core/karaoke.js";
     import { createVoice } from "./core/voice.js";
 
     const box = document.getElementById("box"), cur = document.getElementById("cur"), nxt = document.getElementById("nxt");
-    let shown = -2, trs = null, el = null, voice = null;
+    const head = document.getElementById("head");
+    let shown = -2, trs = null, el = null, voice = null, songKey = null, headOff = 0;
+    // где нотка (CSS px этого окна): телефон присылает, пока её двигают (OverlayService.tellBubble)
+    let nb = null;
+    window.rmBubble = (x, y, size) => { nb = { x, y, size }; place(); };
+    try { const w = (window.RM?.bubble() || "").split(",").map(Number); if (w.length === 3) nb = { x: w[0], y: w[1], size: w[2] }; } catch { /* браузер */ }
+
+    // исполнитель и песня — над текстом на 5 с, когда песня сменилась
+    function title() {
+      const st = song.st;
+      if (!st?.title || song.key === songKey) return;
+      songKey = song.key;
+      head.textContent = [st.artist, st.title].filter(Boolean).join(" — ");
+      clearTimeout(headOff);
+      headOff = setTimeout(() => { head.textContent = ""; }, 5000);
+    }
+
+    // у нотки: текст над ней с отступом, по ширине — посередине нотки, но не за краем экрана
+    function place() {
+      if (song.set.spot !== "near") { box.style.left = box.style.top = ""; return; }
+      const vw = innerWidth, vh = innerHeight;
+      const b = nb || { x: vw - 56, y: vh * 0.4, size: 48 };
+      const w = box.offsetWidth, h = box.offsetHeight, gap = 10;
+      const left = Math.max(8, Math.min(vw - w - 8, b.x + b.size / 2 - w / 2));
+      let top = b.y - gap - h;
+      if (top < 8) top = Math.min(vh - h - 8, b.y + b.size + gap);
+      box.style.left = left + "px";
+      box.style.top = top + "px";
+    }
 
     // переводит текст поверх экрана — окно приложения в это время берёт готовый перевод из памяти.
     // Он же даёт телефону реплики голоса перевода
@@ -40,15 +76,22 @@
 
     function look() {
       const s = song.set;
-      document.body.className = s.place;
+      document.body.className = s.spot;
       document.documentElement.style.setProperty("--size", s.size + "px");
       box.classList.toggle("shade", s.shade);
       box.classList.toggle("no-tr", !s.tr);
     }
 
     function frame() {
+      title();
       const ok = song.set.show && song.lines && song.st?.title;
-      if (!ok) { box.classList.add("off"); shown = -2; return setTimeout(() => requestAnimationFrame(frame), 300); }
+      if (!ok) {
+        // текста нет — над ноткой хотя бы песня (5 с)
+        cur.replaceChildren(); nxt.replaceChildren();
+        box.classList.toggle("off", !(song.set.show && head.textContent));
+        place();
+        shown = -2; return setTimeout(() => requestAnimationFrame(frame), 300);
+      }
       const now = song.now();
       let i = song.index(now);
       // проигрыш: строка давно спета — показываем следующую (ещё не закрашенную)
@@ -63,7 +106,8 @@
       }
       paint(el, song.lines[first], now);
       // нет слов вокруг (вступление, длинный проигрыш) — подложка не висит пустой
-      box.classList.toggle("off", !song.lines[first].text);
+      box.classList.toggle("off", !song.lines[first].text && !head.textContent);
+      place();
       requestAnimationFrame(frame);
     }
     look();

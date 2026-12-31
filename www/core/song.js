@@ -12,12 +12,13 @@ const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch 
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* память полна — найдём заново */ } };
 const DAY = 864e5;
 
-// время слов: из текста (расширенный LRC) или по длине слов — строка «поётся» до следующей, но не дольше,
-// чем её можно спеть (после строки — проигрыш)
+// время слов: из текста (расширенный LRC) или по длине слов — строка «поётся» почти до следующей, но не дольше,
+// чем её можно спеть (после строки — проигрыш). Прежняя оценка (0,09 с на букву) закрашивала слова раньше
+// пения (Грегори 2026-12-31: «слова бегут сильно вперёд»)
 function timed(lines, duration) {
   return lines.map((l, i) => {
     const nxt = lines[i + 1]?.t ?? (duration || l.t + 6);
-    const end = Math.min(nxt, l.t + Math.max(1.2, l.text.length * 0.09 + 0.8));
+    const end = Math.max(l.t + 0.5, Math.min(nxt - 0.25, l.t + Math.max(2, l.text.length * 0.2 + 1.5)));
     let words;
     if (l.words) {
       words = l.words.map((w, j) => ({ w: w.w, t: w.t, end: l.words[j + 1]?.t ?? Math.min(nxt, w.t + Math.max(0.4, w.w.length * 0.12)) }));

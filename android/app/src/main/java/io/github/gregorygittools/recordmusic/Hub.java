@@ -71,6 +71,11 @@ final class Hub {
         return s != null && s.contains(new ComponentName(ctx, Listener.class).flattenToString());
     }
 
+    // «Специальные возможности»: прямо на страницу службы пускают только системные приложения
+    void openAccessibility() {
+        start(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+    }
+
     void openAccess() {
         Intent i = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
         if (android.os.Build.VERSION.SDK_INT >= 30) {

@@ -33,21 +33,24 @@ import org.json.JSONObject;
 
 /**
  * Текст поверх экрана: прозрачное окно с www/overlay.html над любым приложением (видео YouTube Music, картинка),
- * касания проходят сквозь него. Кружок с нотой — играть/пауза (касание; светится, пока играет), следующая песня
- * (двойное касание), открыть приложение (долгое касание), передвинуть (тянуть). Пока тянешь — внизу корзина:
- * поднёс — крышка открылась, отпустил — приложение закрылось.
+ * касания проходят сквозь него. Кружок с нотой — играть/пауза (касание; светится, пока играет), окно приложения
+ * (двойное касание), передвинуть (удержание — сразу корзина внизу: поднёс — крышка открылась, отпустил —
+ * приложение закрылось). Нотка не уходит за край экрана; текст «у нотки» ездит за ней.
  * Или — или: пока открыто окно приложения, кружка и текста поверх экрана нет (служба работает дальше: переводит
- * и даёт реплики голосу). В шторке и на закрытом экране — панель значками: назад, играть/пауза, дальше,
- * текст поверх экрана, закрыть приложение
+ * и даёт реплики голосу). В шторке и на закрытом экране — панель значками: назад, играть/пауза, стоп, дальше,
+ * закрыть приложение
  */
 public class OverlayService extends Service {
     static volatile boolean running;
     private static OverlayService me;
     private static boolean appOnScreen; // окно приложения открыто — кружок и текст спрятаны
+    private static boolean shadeOpen; // шторка открыта, а окна — через Access (поверх неё): спрятаны
     private static final String CH = "panel";
     private static final String PREV = "prev", PLAY = "play", STOP = "stop", NEXT = "next", CLOSE = "close";
 
     private WindowManager wm;
+    private int type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+    private WindowManager.LayoutParams webLp;
     private WebView web;
     private ImageView bubble, trash;
     private WindowManager.LayoutParams bubbleLp;
@@ -68,7 +71,7 @@ public class OverlayService extends Service {
         me = this;
         hub = Hub.get(this);
         pos = getSharedPreferences("bubble", MODE_PRIVATE);
-        wm = getSystemService(WindowManager.class);
+        windows();
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.deleteNotificationChannel("overlay"); // до 1.9: тихая строка, свёрнутая внизу шторки
         // обычная важность — панель не сворачивается; без звука и дрожи
@@ -116,17 +119,47 @@ public class OverlayService extends Service {
         if (!on) { me.shownPanel = ""; me.refresh(); }
     }
 
+    // окна — через «Специальные возможности» (Access), если они включены: тогда Android не вешает в шторке
+    // предупреждение «поверх других приложений» (Грегори 2026-12-31: «возможно побороть вторую панель?»)
+    private void windows() {
+        Access a = Access.me;
+        wm = (a != null ? (Context) a : this).getSystemService(WindowManager.class);
+        type = a != null ? WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY : WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+    }
+
+    /** «Специальные возможности» включили или выключили — окна заново, другим способом */
+    static void reattach() {
+        OverlayService s = me;
+        if (s == null) return;
+        s.hub.main.post(() -> {
+            if (me != s) return;
+            s.hideTrash();
+            if (s.bubble != null) s.wm.removeViewImmediate(s.bubble);
+            if (s.web != null) s.wm.removeViewImmediate(s.web);
+            s.windows();
+            if (s.web != null) { s.webLp.type = s.type; s.wm.addView(s.web, s.webLp); }
+            if (s.bubble != null) { s.bubbleLp.type = s.type; s.wm.addView(s.bubble, s.bubbleLp); }
+        });
+    }
+
+    /** шторка открылась / закрылась (Access) */
+    static void covered(boolean on) {
+        if (shadeOpen == on) return;
+        shadeOpen = on;
+        if (me != null) me.hub.main.post(() -> { if (me != null) me.place(); });
+    }
+
     private void place() {
-        int v = appOnScreen ? View.GONE : View.VISIBLE;
-        if (bubble != null) bubble.setVisibility(v);
+        boolean hide = appOnScreen || shadeOpen;
+        if (bubble != null) bubble.setVisibility(hide ? View.GONE : View.VISIBLE);
         // текст — невидимый, а не убранный: страница продолжает переводить и давать реплики голосу
-        if (web != null) web.setVisibility(appOnScreen ? View.INVISIBLE : View.VISIBLE);
+        if (web != null) web.setVisibility(hide ? View.INVISIBLE : View.VISIBLE);
     }
 
     private void addText() {
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                type,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 PixelFormat.TRANSLUCENT);
@@ -137,6 +170,7 @@ public class OverlayService extends Service {
         if (Build.VERSION.SDK_INT >= 28) lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         web = Web.make(this, "overlay.html", new Bridge(this));
         web.setBackgroundColor(Color.TRANSPARENT);
+        webLp = lp;
         wm.addView(web, lp);
     }
 
@@ -157,8 +191,9 @@ public class OverlayService extends Service {
         int pad = Math.round(10 * dm.density);
         bubble.setPadding(pad, pad, pad, pad);
         bubble.setContentDescription("Играть");
-        bubbleLp = new WindowManager.LayoutParams(size, size, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT);
+        // координаты — от угла экрана (как у окна текста): текст у нотки знает, где она
+        bubbleLp = new WindowManager.LayoutParams(size, size, type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
         bubbleLp.gravity = Gravity.TOP | Gravity.START;
         bubbleLp.x = pos.getInt("x", dm.widthPixels - size - Math.round(8 * dm.density));
         bubbleLp.y = pos.getInt("y", dm.heightPixels * 2 / 5);
@@ -189,7 +224,9 @@ public class OverlayService extends Service {
                     if (s.length == 4) { v.removeCallbacks(hold); v.setTag(new float[]{s[0], s[1], s[2], s[3], 1}); showTrash(); }
                     bubbleLp.x = Math.round(s[2] + dx);
                     bubbleLp.y = Math.round(s[3] + dy);
+                    clamp();
                     wm.updateViewLayout(v, bubbleLp);
+                    tellBubble();
                     nearTrash(e.getRawX(), e.getRawY());
                     return true;
                 }
@@ -202,6 +239,7 @@ public class OverlayService extends Service {
                         boolean drop = near && e.getActionMasked() == MotionEvent.ACTION_UP;
                         hideTrash();
                         if (drop) { close(this); return true; }
+                        tellBubble();
                         pos.edit().putInt("x", bubbleLp.x).putInt("y", bubbleLp.y).apply();
                     } else if (t instanceof float[] && e.getActionMasked() == MotionEvent.ACTION_UP) {
                         v.removeCallbacks(tap);
@@ -211,8 +249,55 @@ public class OverlayService extends Service {
             }
             return false;
         });
+        clamp();
         wm.addView(bubble, bubbleLp);
         refresh();
+    }
+
+    // нотка всегда целиком на экране — не заходит под край, строку состояния и кнопки внизу
+    private void clamp() {
+        int size = bubbleLp.width;
+        int left = 0, top = 0, right, bottom;
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowMetrics m = wm.getCurrentWindowMetrics();
+            android.graphics.Insets in = m.getWindowInsets().getInsetsIgnoringVisibility(
+                    android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+            left = in.left; top = in.top;
+            right = m.getBounds().width() - in.right; bottom = m.getBounds().height() - in.bottom;
+        } else {
+            DisplayMetrics dm = getResources().getDisplayMetrics();
+            right = dm.widthPixels; bottom = dm.heightPixels;
+        }
+        bubbleLp.x = Math.max(left, Math.min(right - size, bubbleLp.x));
+        bubbleLp.y = Math.max(top, Math.min(bottom - size, bubbleLp.y));
+    }
+
+    // текст у нотки: где она, в CSS px окна текста
+    static String where() {
+        OverlayService s = me;
+        if (s == null || s.bubbleLp == null) return "";
+        float d = s.getResources().getDisplayMetrics().density;
+        // окно текста не всегда от угла экрана (на эмуляторе — ниже строки состояния): от его угла
+        int[] w = new int[2];
+        if (s.web != null && s.web.isAttachedToWindow()) s.web.getLocationOnScreen(w);
+        return ((s.bubbleLp.x - w[0]) / d) + "," + ((s.bubbleLp.y - w[1]) / d) + "," + (s.bubbleLp.width / d);
+    }
+
+    private void tellBubble() {
+        if (web != null) web.evaluateJavascript("window.rmBubble && rmBubble(" + where() + ")", null);
+    }
+
+    // повернули экран (в машине) — нотка снова на экране, текст — за ней
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        if (bubble == null) return;
+        bubble.postDelayed(() -> {
+            if (bubble == null || !bubble.isAttachedToWindow()) return;
+            clamp();
+            wm.updateViewLayout(bubble, bubbleLp);
+            tellBubble();
+        }, 300);
     }
 
     // ---- корзина: появляется, пока кружок тянут ----
@@ -227,7 +312,7 @@ public class OverlayService extends Service {
         trash.setBackground(circle("#26262c"));
         FrameLayout frame = new FrameLayout(this);
         frame.addView(trash, new FrameLayout.LayoutParams(size, size, Gravity.CENTER));
-        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(box, box, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(box, box, type,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         lp.y = Math.round(46 * dm.density);
@@ -316,18 +401,8 @@ public class OverlayService extends Service {
                 .setShowWhen(false)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setCategory(Notification.CATEGORY_TRANSPORT);
-        // как запись трека в Atlas (TrackService.note): на Android 16 — «живое уведомление» (Live Update) — всегда
-        // развёрнуто и не сворачивается (Грегори 2026-12-31: «две панели и обе свёрнуты… одна всегда развёрнутая»).
-        // Вид системный: своей разметки нельзя, кнопок не больше трёх — значки знаками в подписях кнопок
-        if (Build.VERSION.SDK_INT >= 36 && getSystemService(NotificationManager.class).canPostPromotedNotifications()) {
-            android.os.Bundle x = new android.os.Bundle();
-            x.putBoolean("android.requestPromotedOngoing", true); // NotificationCompat.Builder.setRequestPromotedOngoing
-            return b.addExtras(x)
-                    .addAction(new Notification.Action.Builder(null, "⏮︎", tap(PREV, 1)).build())
-                    .addAction(new Notification.Action.Builder(null, playing ? "⏸︎" : "▶︎", tap(PLAY, 2)).build())
-                    .addAction(new Notification.Action.Builder(null, "⏭︎", tap(NEXT, 4)).build())
-                    .build();
-        }
+        // «живое уведомление» Android 16 (1.13) не сворачивалось, но в нём не больше трёх мелких кнопок — без стопа и
+        // закрытия (Грегори 2026-12-31: «с кнопками просто беда»). Своя разметка: в свёрнутой панели те же пять значков
         RemoteViews big = panel(R.layout.panel_big, playing);
         big.setTextViewText(R.id.p_title, song[0].isEmpty() ? "Record Music" : song[0]);
         big.setTextViewText(R.id.p_artist, song[1]);

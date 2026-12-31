@@ -4,14 +4,14 @@
   --sung: #6aa9ff; /* акцент Atlas (ночь) */
   --unsung: #fff;
   --tr-color: #d6d6de;
-  --outline: 0 0 2px #000, 0 0 3px #000, 1px 1px 3px rgba(0, 0, 0, 0.9);
+  --outline: 0 0 2px #000, 0 0 4px #000, 2px 2px 5px #000, 0 0 10px rgba(0, 0, 0, 0.85);
   --size: 26px; /* строка песни (настройка «Размер»); перевод — 0.72 от неё */
 }
 
 .line .o {
   font-size: var(--size);
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.08;
   color: var(--unsung);
   text-shadow: var(--outline);
 }
@@ -48,10 +48,10 @@
 .line .tr {
   font-size: calc(var(--size) * 0.72);
   font-weight: 500;
-  line-height: 1.3;
+  line-height: 1.1;
   color: var(--tr-color);
   text-shadow: var(--outline);
-  margin-top: 2px;
+  margin-top: 0;
 }
 
 .line .tr:empty {

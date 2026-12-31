@@ -49,6 +49,11 @@ final class Bridge {
     @JavascriptInterface public void checkUpdate() { Updater.get(ctx).check(); }
     @JavascriptInterface public void installUpdate() { Updater.get(ctx).install(); }
     @JavascriptInterface public boolean overlayOn() { return OverlayService.running; }
+    /** где нотка — тексту «у нотки» (overlay.html) */
+    @JavascriptInterface public String bubble() { return OverlayService.where(); }
+    /** нотка через «Специальные возможности» — без предупреждения Android в шторке */
+    @JavascriptInterface public boolean quietOn() { return Access.me != null; }
+    @JavascriptInterface public void openQuiet() { hub.main.post(hub::openAccessibility); }
 
     /** нотка в окне: окно уходит, нотка и текст — поверх рабочего стола */
     @JavascriptInterface

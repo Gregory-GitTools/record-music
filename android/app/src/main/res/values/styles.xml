@@ -6,15 +6,26 @@
         <item name="android:navigationBarColor">@color/bg</item>
         <item name="android:colorAccent">#6aa9ff</item>
     </style>
-    <!-- кнопка панели в шторке: цвет значка — свой для светлой и тёмной шторки (values-night), а не из темы:
-         Samsung рисовал ?textColorPrimary тёмно-серым на тёмной шторке (1.11) -->
+    <!-- кнопка панели в шторке: крупный значок, всё место кнопки — под палец; без подсветки (пауза — того же цвета).
+         Цвет значка — свой для светлой и тёмной шторки (values-night), а не из темы: Samsung рисовал
+         ?textColorPrimary тёмно-серым на тёмной шторке (1.11) -->
     <style name="PanelBtn">
         <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">48dp</item>
+        <item name="android:layout_height">match_parent</item>
         <item name="android:layout_weight">1</item>
-        <item name="android:scaleType">center</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:padding">6dp</item>
         <item name="android:tint">@color/panel_icon</item>
         <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
+    </style>
+    <style name="PanelBtnBig" parent="PanelBtn">
+        <item name="android:padding">10dp</item>
+    </style>
+    <style name="PanelClose" parent="PanelBtn">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:layout_weight">0</item>
+        <item name="android:padding">10dp</item>
     </style>
     <color name="bg">#1b1b1f</color>
     <color name="panel_icon">#DE000000</color>
