@@ -152,6 +152,7 @@ public class OverlayService extends Service {
     private void place() {
         boolean hide = appOnScreen || shadeOpen;
         if (bubble != null) bubble.setVisibility(hide ? View.GONE : View.VISIBLE);
+        if (hide) hideTrash(); // кружок спрятали посреди перетаскивания — отпускания не будет
         // текст — невидимый, а не убранный: страница продолжает переводить и давать реплики голосу
         if (web != null) web.setVisibility(hide ? View.INVISIBLE : View.VISIBLE);
     }
@@ -213,6 +214,7 @@ public class OverlayService extends Service {
         bubble.setOnTouchListener((v, e) -> {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
+                    hideTrash(); // осталась от прошлого касания, которое оборвалось без отпускания
                     v.setTag(new float[]{e.getRawX(), e.getRawY(), bubbleLp.x, bubbleLp.y});
                     v.postDelayed(hold, longMs);
                     return true;
@@ -235,9 +237,9 @@ public class OverlayService extends Service {
                     v.removeCallbacks(hold);
                     Object t = v.getTag();
                     v.setTag(null);
+                    boolean drop = near && e.getActionMasked() == MotionEvent.ACTION_UP;
+                    hideTrash(); // при любом отпускании — даже если касание не считалось перетаскиванием
                     if (t instanceof float[] && ((float[]) t).length == 5) {
-                        boolean drop = near && e.getActionMasked() == MotionEvent.ACTION_UP;
-                        hideTrash();
                         if (drop) { close(this); return true; }
                         tellBubble();
                         pos.edit().putInt("x", bubbleLp.x).putInt("y", bubbleLp.y).apply();
@@ -305,7 +307,7 @@ public class OverlayService extends Service {
         if (trash != null) return;
         DisplayMetrics dm = getResources().getDisplayMetrics();
         // окно с запасом: увеличенная (×1.25) корзина не обрезается его краями
-        int size = Math.round(60 * dm.density), box = Math.round(80 * dm.density), pad = Math.round(14 * dm.density);
+        int size = Math.round(60 * dm.density), box = Math.round(80 * dm.density), pad = Math.round(10 * dm.density);
         trash = new ImageView(this);
         trash.setImageResource(R.drawable.ic_trash);
         trash.setPadding(pad, pad, pad, pad);
@@ -320,7 +322,7 @@ public class OverlayService extends Service {
         wm.addView(frame, lp);
     }
 
-    // палец рядом с корзиной — крышка открыта, корзина крупнее и красная
+    // палец рядом с корзиной — крышка открыта, корзина крупнее, без красного
     private void nearTrash(float x, float y) {
         if (trash == null || !trash.isAttachedToWindow()) return;
         int[] at = new int[2];
@@ -330,13 +332,13 @@ public class OverlayService extends Service {
         if (n == near) return;
         near = n;
         trash.setImageResource(n ? R.drawable.ic_trash_open : R.drawable.ic_trash);
-        trash.setBackground(circle(n ? "#9c3b3b" : "#26262c"));
         trash.animate().scaleX(n ? 1.25f : 1f).scaleY(n ? 1.25f : 1f).setDuration(120).start();
     }
 
     private void hideTrash() {
         if (trash == null) return;
-        wm.removeView((View) trash.getParent());
+        View f = (View) trash.getParent();
+        if (f.isAttachedToWindow()) wm.removeViewImmediate(f);
         trash = null;
         near = false;
     }
