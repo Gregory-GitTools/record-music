@@ -3,8 +3,8 @@
 const native = window.RM;
 export const isApp = !!native;
 
-const subs = { state: [], settings: [], translated: [], voices: [], update: [] };
-// телефон присылает: rmPush("state" | "settings" | "translated" | "voices" | "update", данные)
+const subs = { state: [], settings: [], translated: [], voices: [], update: [], queue: [], tell: [], file: [] };
+// телефон присылает: rmPush("state" | "settings" | "translated" | "voices" | "update" | "queue" | "tell" | "file", данные)
 window.rmPush = (kind, data) => subs[kind]?.forEach((f) => f(data));
 export const on = (kind, f) => subs[kind].push(f);
 
@@ -57,6 +57,9 @@ export function setSettings(patch) {
 
 // перевод готов и сохранён — другие окна берут его из памяти, а не переводят заново
 export const translated = (key) => (native ? native.translated(key) : window.rmPush("translated", key));
+// сообщение всем окнам: { what: "playlist" } — скачать плейлист, { what: "library" } — библиотека изменилась,
+// { what: "stored" } — плейлист добавил песню
+export const tell = (msg) => (native ? native.tell(JSON.stringify(msg)) : window.rmPush("tell", msg));
 
 // телефон: доступ к музыке (уведомления), окно поверх экрана, поиск в YouTube Music
 export const call = (name, ...args) => (native?.[name] ? native[name](...args) : null);

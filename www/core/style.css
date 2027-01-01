@@ -18,7 +18,7 @@
   --active: #2f4a6e;
   --active-dark: #3a5986;
   --shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
-  --radius: 10px;
+  --radius: 2px; /* кнопки почти квадратные, как в PDF Flipbook: скругления съедают место */
   --button: 48px; /* приложение — во многом для машины: в кнопки попадать на ходу */
   --small: 44px;
   --gap: 10px;
@@ -33,7 +33,7 @@ button, select { font: inherit; color: inherit; }
 .btn {
   width: var(--button); height: var(--button); flex: none;
   display: grid; place-items: center; padding: 0;
-  border: 0; border-radius: 50%; background: transparent; cursor: pointer;
+  border: 0; border-radius: 6px; background: transparent; cursor: pointer;
 }
 .btn { color: var(--btn); box-shadow: inset 0 0 0 1px var(--kant); }
 .btn > svg { width: calc(100% - 12px); height: calc(100% - 12px); }
@@ -51,10 +51,10 @@ button, select { font: inherit; color: inherit; }
 
 .top { display: flex; align-items: center; gap: var(--gap); padding: var(--gap) var(--gap) 0 16px; }
 .now { flex: 1; min-width: 0; }
-.now-title { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.now-title { font-size: 24px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .title-tr { font-weight: 400; color: var(--muted); }
 .title-tr:not(:empty)::before { content: " · "; }
-.now-artist { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 20px; }
+.now-artist { font-size: 18px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 24px; }
 .state { min-height: 20px; padding: 0 16px; font-size: 12px; color: var(--muted); }
 
 .gate { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; }
@@ -65,9 +65,14 @@ button, select { font: inherit; color: inherit; }
 .tile img, .tile svg { width: 48px; height: 48px; flex: none; object-fit: contain; border-radius: 12px; color: var(--btn); }
 .tile span { font-size: 12px; color: var(--label); text-align: center; line-height: 1.2; }
 .tile.get img, .tile.get svg { opacity: 0.45; }
-#player-btn img { width: 28px; height: 28px; border-radius: 7px; }
+/* плееры телефона в заголовке: не играющий — линиями, как кнопки плеера; играющий — кругом во всю кнопку
+   (YouTube Music — красный, Spotify — салатовый, другой — его значок в круге) */
+.heads { display: flex; gap: var(--gap); }
+.btn.pl > img { width: 30px; height: 30px; border-radius: 50%; filter: grayscale(1); opacity: 0.6; }
+.btn.pl.now { box-shadow: none; background: none; }
+.btn.pl.now > svg, .btn.pl.now > img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; filter: none; opacity: 1; }
 .gate > img { width: 120px; opacity: 0.5; } /* только знак приложения — не значки плееров в плитках */
-.wide { height: 42px; padding: 0 22px; border: 0; border-radius: 21px; background: var(--active); box-shadow: inset 0 0 0 1px var(--btn); font-weight: 600; cursor: pointer; }
+.wide { height: 42px; padding: 0 22px; border: 0; border-radius: var(--radius); background: var(--active); box-shadow: inset 0 0 0 1px var(--btn); font-weight: 600; cursor: pointer; }
 
 .lyrics { flex: 1; min-height: 0; overflow-y: auto; padding: 28vh 20px 36vh; scrollbar-width: none; }
 .lyrics::-webkit-scrollbar { display: none; }
@@ -90,8 +95,7 @@ button, select { font: inherit; color: inherit; }
   position: fixed; inset: 0; z-index: 20; overflow-y: auto; scrollbar-gutter: stable;
   padding: 6px max(16px, calc((100vw - 760px) / 2)) 20px; background: var(--panel); /* экран машины широкий: подпись и кнопка не разъезжаются */
 }
-#player-sheet .players { margin: 8px auto 0; padding: 8px 0; }
-.sheet-head { display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 600; }
+.sheet-head { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
 #settings-btn { position: relative; }
 #settings-btn .dot { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--sung, #6aa9ff); box-shadow: 0 0 0 2px var(--bg); }
 #app-ver { font-weight: 400; color: var(--text); margin-left: 6px; }
@@ -99,37 +103,45 @@ button, select { font: inherit; color: inherit; }
 .chip.upd.new { background: var(--active); box-shadow: inset 0 0 0 1px var(--btn); color: var(--text); }
 .opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 60px; font-size: 16px; border-top: 1px solid var(--line); }
 .opt > span:first-child { color: var(--label); display: flex; align-items: center; gap: 12px; }
-[data-i] > svg { width: 21px; height: 21px; flex: none; color: var(--btn); }
-/* раздел настроек — полоса: слева большой залитый треугольник свернуть / развернуть (остриём вниз — развёрнуто,
-   влево — свёрнуто), дальше галочка всего раздела и название прописными. Нажатие на пустое место полосы — тоже свернуть */
+/* значки строк меню — как значки кнопок плеера (кнопка 48 px, значок 36 px) */
+[data-i] > svg { width: 36px; height: 36px; flex: none; color: var(--btn); }
+/* раздел настроек — полоса: галочка всего раздела и название прописными, справа большой залитый треугольник
+   свернуть / развернуть (остриём вниз — развёрнуто, влево — свёрнуто). Нажатие на пустое место полосы — тоже свернуть */
 .sheet-sub {
-  display: flex; align-items: center; gap: 4px; min-height: 56px; margin-top: 14px; padding-right: 10px;
+  display: flex; align-items: center; gap: 4px; min-height: 56px; margin-top: 14px; padding-left: 12px;
   border-radius: var(--radius); background: var(--soft); cursor: pointer;
   font-size: 13px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--label);
 }
 .sheet-sub [data-i] { display: flex; align-items: center; gap: 12px; }
 .head-check { display: flex; align-items: center; cursor: pointer; }
 .head-check input { width: 28px; height: 28px; margin: 0 12px 0 0; accent-color: var(--active); cursor: pointer; }
-.fold { width: 52px; height: 56px; flex: none; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--btn); cursor: pointer; }
+.fold { order: 9; margin-left: auto; width: 52px; height: 56px; flex: none; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--btn); cursor: pointer; }
 .fold svg { width: 30px; height: 30px; fill: currentColor; transition: transform 0.2s; }
 .fold.closed svg { transform: rotate(-90deg); }
 .sec.closed { display: none; }
+/* библиотека: песня — строкой, справа удалить */
+.lib-row { display: flex; align-items: center; gap: 10px; min-height: 60px; border-top: 1px solid var(--line); }
+.lib-row > span { flex: 1; min-width: 0; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib-row i { font-style: normal; color: var(--label); }
 /* выключено галочкой в заголовке — видно, но не нажимается */
 .sec.off, .opt.off { opacity: 0.4; pointer-events: none; }
 #get-players { margin: 4px auto 0; padding: 8px 0; }
-#sample[data-i], #share[data-i] { display: flex; align-items: center; gap: 6px; }
-#sample > svg, #share > svg { width: 18px; height: 18px; }
+.chip[data-i] { display: flex; align-items: center; gap: 6px; }
+.chip > svg { width: 24px; height: 24px; }
 .chips { display: flex; gap: 8px; }
 .opt.check { cursor: pointer; }
 .opt.check input { width: 28px; height: 28px; margin: 0 8px 0 0; accent-color: var(--active); cursor: pointer; }
-.chip { height: var(--small); min-width: 64px; padding: 0 16px; border: 0; border-radius: calc(var(--small) / 2); background: transparent; box-shadow: inset 0 0 0 1px var(--kant); color: var(--label); cursor: pointer; }
+.chip { height: var(--small); min-width: 64px; padding: 0 16px; border: 0; border-radius: var(--radius); background: transparent; box-shadow: inset 0 0 0 1px var(--kant); color: var(--label); cursor: pointer; }
 .chip.on { background: var(--active); box-shadow: inset 0 0 0 1px var(--btn); color: var(--text); }
 .chip:disabled { opacity: 0.4; }
 .step { display: flex; align-items: center; gap: 10px; }
 .step b { min-width: 56px; text-align: center; font-weight: 500; font-variant-numeric: tabular-nums; }
-.opt select { height: var(--small); max-width: 55%; padding: 0 10px; border: 0; border-radius: 8px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--kant); }
+.opt select { height: var(--small); max-width: 55%; padding: 0 10px; border: 0; border-radius: var(--radius); background: var(--panel); box-shadow: inset 0 0 0 1px var(--kant); }
 
 .toast {
   position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 30;
   max-width: calc(100vw - 40px); padding: 10px 16px; border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); text-align: center;
 }
+.sheet-head > span { flex: 1; }
+/* свернуть / развернуть все разделы — справа в заголовке настроек */
+#fold-all { width: 52px; height: var(--button); margin-left: 0; }

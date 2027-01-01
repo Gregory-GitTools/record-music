@@ -31,6 +31,19 @@ final class Bridge {
     @JavascriptInterface public String getSettings() { return hub.settings(); }
     @JavascriptInterface public void setSettings(String json) { hub.setSettings(json); }
     @JavascriptInterface public void translated(String key) { hub.broadcast("translated", JSONObject.quote(key)); }
+    @JavascriptInterface public void tell(String json) {
+        try { hub.broadcast("tell", new JSONObject(json).toString()); } catch (org.json.JSONException ignored) { }
+    }
+    /** очередь плеера (плейлист): [{title, artist, duration}] */
+    @JavascriptInterface public String queue() { return hub.queue(); }
+    /** библиотека в файл: выбор, куда сохранить (окно приложения) */
+    @JavascriptInterface public void saveFile(String name, String text) {
+        if (ctx instanceof MainActivity) hub.main.post(() -> ((MainActivity) ctx).saveFile(name, text));
+    }
+    /** файл библиотеки: выбор файла, текст придёт в rmPush("file", …) */
+    @JavascriptInterface public void openFile() {
+        if (ctx instanceof MainActivity) hub.main.post(() -> ((MainActivity) ctx).openFile());
+    }
     @JavascriptInterface public void openAccess() { hub.openAccess(); }
     /** «Поделиться»: выбор, куда отправить (мессенджер, почта…) */
     @JavascriptInterface public void share(String text) {

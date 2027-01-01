@@ -1,6 +1,8 @@
 // Окно приложения: что играет, весь текст песни караоке с переводом, кнопки плеера, −1 и настройки текста
 import * as rm from "./bridge.js";
 import { createSong } from "./song.js";
+import { createPlaylist, progress } from "./playlist.js";
+import * as lib from "./library.js";
 import { songOf } from "./lyrics.js";
 import { lineEl, paint } from "./karaoke.js";
 import { langName } from "./translate/translate.js";
@@ -15,6 +17,8 @@ const TO = ["ru", "en", "et", "it", "es", "fr", "pt", "el", "hu", "hr", "bs", "v
 // переводит окно приложения, только пока нет текста поверх экрана (переводит он — двум движкам тесно в памяти)
 const song = createSong({ canTranslate: () => !rm.call("overlayOn"), onChange: render });
 // голос перевода из окна приложения — пока нет текста поверх экрана (есть — реплики даёт он, даже спрятанный)
+// плейлист качает окно приложения, пока нет текста поверх экрана (качает он)
+createPlaylist(song, () => !rm.call("overlayOn"));
 const voice = createVoice(song, { active: () => rm.isApp && !rm.call("overlayOn") });
 let rows = [], drawn = null, lastLine = -1;
 
@@ -212,15 +216,20 @@ $("to").onchange = () => rm.setSettings({ to: $("to").value });
 $("show").onchange = () => rm.setSettings({ show: $("show").checked });
 // свернуть / развернуть раздел настроек — помнится на этом устройстве
 const folded = (() => { try { return JSON.parse(localStorage.getItem("rm-fold")) || {}; } catch { return {}; } })();
-for (const b of document.querySelectorAll("[data-fold]")) {
-  const sec = $(b.dataset.fold);
-  const set = (closed) => { sec.classList.toggle("closed", closed); b.classList.toggle("closed", closed); };
-  set(!!folded[b.dataset.fold]);
-  b.parentElement.onclick = (e) => {
-    if (e.target.closest("label")) return;
-    folded[b.dataset.fold] = !folded[b.dataset.fold]; set(folded[b.dataset.fold]); localStorage.setItem("rm-fold", JSON.stringify(folded));
-  };
+const folds = [...document.querySelectorAll("[data-fold]")];
+function setFold(b, closed) {
+  folded[b.dataset.fold] = closed;
+  $(b.dataset.fold).classList.toggle("closed", closed);
+  b.classList.toggle("closed", closed);
+  // справа в заголовке — свернуть все; все свёрнуты — развернуть все
+  $("fold-all").classList.toggle("closed", folds.every((f) => folded[f.dataset.fold]));
+  localStorage.setItem("rm-fold", JSON.stringify(folded));
 }
+for (const b of folds) {
+  setFold(b, !!folded[b.dataset.fold]);
+  b.parentElement.onclick = (e) => { if (!e.target.closest("label")) setFold(b, !folded[b.dataset.fold]); };
+}
+$("fold-all").onclick = () => { const closed = !folds.every((f) => folded[f.dataset.fold]); for (const b of folds) setFold(b, closed); };
 $("quiet").onclick = () => rm.call("openQuiet");
 $("spot").onchange = () => rm.setSettings({ spot: $("spot").value });
 for (const b of document.querySelectorAll("[data-shade]")) b.onclick = () => rm.setSettings({ shade: b.dataset.shade === "1" });
@@ -256,26 +265,101 @@ const ICONS = {
   player: "M9 3h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M3 7v12a2 2 0 0 0 2 2h12M15 6v6.5M15 6h2.5M15 12.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0",
   minus: "M6 12h12",
   plus: "M6 12h12M12 6v12",
+  lib: "M4 4h4v16H4zM10 4h4v16h-4zM16.5 4.5l3.5-.9 3 15.5-3.5.9z",
+  songs: "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+  list: "M3 6h12M3 11h12M3 16h7M17 17V6h4M17 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0",
+  out: "M12 15V3M7.5 7.5 12 3l4.5 4.5M4 14v6h16v-6",
+  in: "M12 3v12M7.5 10.5 12 15l4.5-4.5M4 14v6h16v-6",
+  down: "M12 3v12M7.5 10.5 12 15l4.5-4.5M5 20h14",
+  trash: "M4 6h16M9 6V4h6v2M6 6l1 14h10l1-14M10 10v6M14 10v6",
 };
 const svg = (d) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.innerHTML = `<path d="${d}"/>`; return s; };
 for (const el of document.querySelectorAll("[data-i]")) el.prepend(svg(ICONS[el.dataset.i]));
 // − и + у чисел — линиями, как все значки
 for (const b of document.querySelectorAll(".step .btn")) b.append(svg(ICONS[b.id.endsWith("-minus") ? "minus" : "plus"]));
 
+// ---------- библиотека: песни на телефоне (library.js) — сколько, плейлист, выгрузить / загрузить, удалить ----------
+async function renderLib() {
+  const all = (await lib.list()).filter((s) => s.found && !s.found.none);
+  all.sort((a, b) => (a.artist + a.title).localeCompare(b.artist + b.title));
+  $("lib-count").textContent = all.length;
+  const p = await progress();
+  $("pl-row").classList.toggle("off", !p.all);
+  $("pl-have").textContent = p.all ? `${p.have} из ${p.all}` : "";
+  $("lib-list").replaceChildren(...all.map((s) => {
+    const row = document.createElement("div");
+    row.className = "lib-row";
+    const name = document.createElement("span");
+    const marks = [s.own && "своя", Object.keys(s.tr || {}).length && "перевод"].filter(Boolean).join(", ");
+    name.textContent = [s.title || s.found.song?.title, s.artist || s.found.song?.artist].filter(Boolean).join(" — ");
+    if (marks) name.append(Object.assign(document.createElement("i"), { textContent: ` · ${marks}` }));
+    const del = document.createElement("button");
+    del.className = "btn small";
+    del.append(svg(ICONS.trash));
+    // удалённая строка оставляет место до закрытия настроек — кнопки ниже не прыгают под палец
+    del.onclick = async () => { $("lib-list").style.minHeight = $("lib-list").offsetHeight + "px"; await lib.remove(s.key); rm.tell({ what: "library" }); };
+    row.append(name, del);
+    return row;
+  }));
+}
+const libDone = () => { rm.tell({ what: "library" }); };
+$("lib-out").onclick = async () => {
+  if (!rm.isApp) return toast("Файл — в приложении на телефоне");
+  rm.call("saveFile", "record-music-library.json", await lib.exportText());
+};
+$("lib-in").onclick = () => (rm.isApp ? rm.call("openFile") : toast("Файл — в приложении на телефоне"));
+$("pl-get").onclick = () => { rm.tell({ what: "playlist" }); toast("Скачиваю плейлист"); };
+// удалить всё — вторым нажатием
+let clearArm = 0;
+$("lib-clear").onclick = async () => {
+  if (Date.now() > clearArm) { clearArm = Date.now() + 4000; $("lib-clear").textContent = "Точно?"; setTimeout(() => { $("lib-clear").textContent = "Удалить"; }, 4000); return; }
+  clearArm = 0; $("lib-clear").textContent = "Удалить";
+  await lib.clear(); libDone();
+};
+rm.on("file", async (f) => {
+  if (f?.error) return toast(`Файл: ${f.error}`);
+  if (f?.saved) return toast("Библиотека выгружена");
+  if (f?.text != null) {
+    try { const n = await lib.importText(f.text); toast(`Загружено песен: ${n}`); libDone(); }
+    catch { toast("Это не файл библиотеки"); }
+  }
+});
+rm.on("tell", (m) => { if (m?.what === "library") { song.refind(); renderLib(); } });
+rm.on("tell", (m) => { if (m?.what === "stored" && !$("sheet").hidden) renderLib(); });
+rm.on("queue", () => { if (!$("sheet").hidden) renderLib(); });
+
 // ---------- плеер: наверху — установленные (открыть), играющий подсвечен; в настройках — и не установленные (Google Play) ----------
 const BROWSER_PLAYERS = [["ytm", "YouTube Music"], ["spotify", "Spotify"], ["apple", "Apple Music"], ["tidal", "Tidal"], ["qobuz", "Qobuz"], ["deezer", "Deezer"], ["amazon", "Amazon Music"]];
 let playersSig = "";
+// кнопка плеера в заголовке
+const BRAND = {
+  ytm: {
+    line: "M12 1.5a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12M10.5 9.5v5l4-2.5z",
+    full: `<circle cx="12" cy="12" r="12" style="fill:#f00;stroke:none"/><circle cx="12" cy="12" r="6.6" style="fill:none;stroke:#fff;stroke-width:1.3"/><path d="M10 9.2v5.6l4.8-2.8z" style="fill:#fff;stroke:none"/>`,
+  },
+  spotify: {
+    line: "M12 1.5a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21M6.5 9.3c3.8-1.2 8-.9 11.2 1M7.2 12.5c3.1-.9 6.3-.6 9 .9M7.8 15.5c2.5-.6 4.9-.4 7 .7",
+    full: `<circle cx="12" cy="12" r="12" style="fill:#1ed760;stroke:none"/><path d="M6.5 9.3c3.8-1.2 8-.9 11.2 1" style="fill:none;stroke:#000;stroke-width:1.8"/><path d="M7.2 12.5c3.1-.9 6.3-.6 9 .9" style="fill:none;stroke:#000;stroke-width:1.5"/><path d="M7.8 15.5c2.5-.6 4.9-.4 7 .7" style="fill:none;stroke:#000;stroke-width:1.2"/>`,
+  },
+};
+function head(p) {
+  const b = document.createElement("button");
+  b.className = "btn pl" + (p.now ? " now" : "");
+  const brand = BRAND[p.id];
+  if (p.now && brand) { const s = svg(""); s.innerHTML = brand.full; b.append(s); }
+  else if (p.now && p.icon) b.append(Object.assign(document.createElement("img"), { src: p.icon, alt: "" }));
+  else if (brand || !p.icon) b.append(svg(brand?.line || ICONS.from));
+  else b.append(Object.assign(document.createElement("img"), { src: p.icon, alt: "" })); // свой значок приглушён — одинаковых ноток нет
+  b.onclick = () => rm.call("openPlayer", p.id);
+  return b;
+}
 function renderPlayers() {
   let list;
   try { list = JSON.parse(rm.call("players") || "null"); } catch { list = null; }
-  list ||= BROWSER_PLAYERS.map(([id, name]) => ({ id, name, on: true, now: id === "ytm" && !!song.st?.title }));
+  list ||= BROWSER_PLAYERS.map(([id, name], i) => ({ id, name, on: i < 2, now: id === "ytm" && !!song.st?.title }));
   const sig = JSON.stringify(list.map((p) => [p.id, p.on, p.now]));
   if (sig === playersSig) return;
   playersSig = sig;
-  const now = list.find((p) => p.now);
-  $("player-img").hidden = !now?.icon;
-  $("player-svg").style.display = now?.icon ? "none" : "";
-  if (now?.icon) $("player-img").src = now.icon;
   const tiles = (some) => some.map((p) => {
     const b = document.createElement("button");
     b.className = "tile" + (p.now ? " on" : "") + (p.on ? "" : " get");
@@ -288,7 +372,7 @@ function renderPlayers() {
   });
   const have = list.filter((p) => p.on), get = list.filter((p) => !p.on);
   $("idle-players").replaceChildren(...tiles(have));
-  $("sheet-players").replaceChildren(...tiles(have));
+  $("heads").replaceChildren(...have.map(head));
   // в настройках — все: установленные (открыть), за ними не установленные (Google Play)
   $("get-players").replaceChildren(...tiles([...have, ...get]));
 }
@@ -313,9 +397,8 @@ try { renderUpdate(JSON.parse(rm.call("update") || "null")); } catch { /* бра
 // ---------- кнопки ----------
 // меню — на весь экран, одно за раз
 function closeSheets() {
-  for (const id of ["sheet", "player-sheet"]) $(id).hidden = true;
+  $("sheet").hidden = true;
   $("settings-btn").classList.remove("on");
-  $("player-btn").classList.remove("on");
 }
 function openSheet(id, btn) {
   const was = !$(id).hidden;
@@ -324,8 +407,7 @@ function openSheet(id, btn) {
   $(id).hidden = false;
   $(btn).classList.add("on");
 }
-$("settings-btn").onclick = () => openSheet("sheet", "settings-btn");
-$("player-btn").onclick = () => { playersSig = ""; renderPlayers(); openSheet("player-sheet", "player-btn"); };
+$("settings-btn").onclick = () => { openSheet("sheet", "settings-btn"); $("lib-list").style.minHeight = ""; if (!$("sheet").hidden) renderLib(); };
 for (const b of document.querySelectorAll("[data-close]")) b.onclick = closeSheets;
 $("play").onclick = () => rm.control("toggle");
 $("next").onclick = () => rm.control("next");

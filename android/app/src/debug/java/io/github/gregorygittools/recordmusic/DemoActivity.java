@@ -10,6 +10,7 @@ import android.os.SystemClock;
 /**
  * Отладка на эмуляторе: «играет» сессия с песней (без звука) — как будто YouTube Music.
  * adb shell am start -n io.github.gregorygittools.recordmusic/.DemoActivity --es title "Yesterday" --es artist "The Beatles" --el ms 125000
+ * Плейлист (очередь плеера): --es queue "Queen - Bohemian Rhapsody;ABBA - Dancing Queen"
  */
 public class DemoActivity extends Activity {
     private static MediaSession session;
@@ -38,6 +39,17 @@ public class DemoActivity extends Activity {
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, artist == null ? "The Beatles" : artist)
                 .putLong(MediaMetadata.METADATA_KEY_DURATION, getIntent().getLongExtra("ms", 125000))
                 .build());
+        String queue = getIntent().getStringExtra("queue");
+        if (queue != null) {
+            java.util.List<MediaSession.QueueItem> q = new java.util.ArrayList<>();
+            long id = 0;
+            for (String x : queue.split(";")) {
+                String[] p = x.split(" - ", 2);
+                q.add(new MediaSession.QueueItem(new android.media.MediaDescription.Builder()
+                        .setTitle(p.length > 1 ? p[1] : p[0]).setSubtitle(p.length > 1 ? p[0] : "").build(), id++));
+            }
+            session.setQueue(q);
+        }
         set(true, getIntent().getLongExtra("at", 0));
         finish();
     }

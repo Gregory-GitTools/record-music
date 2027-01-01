@@ -214,10 +214,15 @@ public class OverlayService extends Service {
         // касание — играть/пауза, двойное — окно с текстом (без перемотки: её путали с закрытием)
         long twice = ViewConfiguration.getDoubleTapTimeout();
         Runnable tap = () -> { taps = 0; hub.control("toggle", 0); };
+        // у края экрана жест «назад» забирал касание — нотка из него исключена
+        if (Build.VERSION.SDK_INT >= 29) bubble.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+                v.setSystemGestureExclusionRects(java.util.Collections.singletonList(new android.graphics.Rect(0, 0, r - l, b - t))));
         bubble.setOnTouchListener((v, e) -> {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     hideTrash(); // осталась от прошлого касания, которое оборвалось без отпускания
+                    if (glide != null) glide.cancel();
+                    if (web != null) web.evaluateJavascript("window.rmFocus&&rmFocus()", null); // какая песня играет
                     v.setTag(new float[]{e.getRawX(), e.getRawY(), bubbleLp.x, bubbleLp.y});
                     v.postDelayed(hold, longMs);
                     return true;
@@ -244,8 +249,7 @@ public class OverlayService extends Service {
                     hideTrash(); // при любом отпускании — даже если касание не считалось перетаскиванием
                     if (t instanceof float[] && ((float[]) t).length == 5) {
                         if (drop) { close(this); return true; }
-                        tellBubble();
-                        pos.edit().putInt("x", bubbleLp.x).putInt("y", bubbleLp.y).apply();
+                        snap(true);
                     } else if (t instanceof float[] && e.getActionMasked() == MotionEvent.ACTION_UP) {
                         v.removeCallbacks(tap);
                         if (++taps == 2) { taps = 0; hub.openApp(); } else v.postDelayed(tap, twice);
@@ -254,13 +258,53 @@ public class OverlayService extends Service {
             }
             return false;
         });
-        clamp();
+        // край, к которому поставили; до 1.20 помнилось место — край ближайший к нему
+        if (pos.contains("edge")) toEdge(); else snap(false);
         wm.addView(bubble, bubbleLp);
         refresh();
     }
 
-    // нотка всегда целиком на экране — не заходит под край, строку состояния и кнопки внизу
-    private void clamp() {
+    // ---- нотка притянута к краю, к которому её поставили (ближайшему из четырёх); помнятся край и место вдоль него ----
+    private android.animation.ValueAnimator glide;
+
+    private void snap(boolean animate) {
+        int[] b = bounds();
+        clamp();
+        int x = bubbleLp.x, y = bubbleLp.y;
+        int[] d = {x - b[0], b[2] - x, y - b[1], b[3] - y};
+        int edge = 0;
+        for (int i = 1; i < 4; i++) if (d[i] < d[edge]) edge = i;
+        float along = edge < 2 ? (y - b[1]) / (float) Math.max(1, b[3] - b[1]) : (x - b[0]) / (float) Math.max(1, b[2] - b[0]);
+        pos.edit().putInt("edge", edge).putFloat("along", along).apply();
+        int[] to = spot(b, edge, along);
+        if (!animate || bubble == null || !bubble.isAttachedToWindow()) { bubbleLp.x = to[0]; bubbleLp.y = to[1]; tellBubble(); return; }
+        int fx = x, fy = y;
+        glide = android.animation.ValueAnimator.ofFloat(0, 1).setDuration(180);
+        glide.addUpdateListener(a -> {
+            if (bubble == null || !bubble.isAttachedToWindow()) return;
+            float f = (float) a.getAnimatedValue();
+            bubbleLp.x = Math.round(fx + (to[0] - fx) * f);
+            bubbleLp.y = Math.round(fy + (to[1] - fy) * f);
+            wm.updateViewLayout(bubble, bubbleLp);
+            tellBubble();
+        });
+        glide.start();
+    }
+
+    // на запомненный край: при запуске и после поворота экрана
+    private void toEdge() {
+        int[] to = spot(bounds(), pos.getInt("edge", 1), pos.getFloat("along", 0.4f));
+        bubbleLp.x = to[0]; bubbleLp.y = to[1];
+    }
+
+    private static int[] spot(int[] b, int edge, float along) {
+        along = Math.max(0, Math.min(1, along));
+        if (edge < 2) return new int[]{edge == 0 ? b[0] : b[2], Math.round(b[1] + (b[3] - b[1]) * along)};
+        return new int[]{Math.round(b[0] + (b[2] - b[0]) * along), edge == 2 ? b[1] : b[3]};
+    }
+
+    // где может стоять нотка: {левее нельзя, выше нельзя, правее нельзя, ниже нельзя} — её левый верхний угол
+    private int[] bounds() {
         int size = bubbleLp.width;
         int left = 0, top = 0, right, bottom;
         if (Build.VERSION.SDK_INT >= 30) {
@@ -273,8 +317,14 @@ public class OverlayService extends Service {
             DisplayMetrics dm = getResources().getDisplayMetrics();
             right = dm.widthPixels; bottom = dm.heightPixels;
         }
-        bubbleLp.x = Math.max(left, Math.min(right - size, bubbleLp.x));
-        bubbleLp.y = Math.max(top, Math.min(bottom - size, bubbleLp.y));
+        return new int[]{left, top, right - size, bottom - size};
+    }
+
+    // нотка всегда целиком на экране — не заходит под край, строку состояния и кнопки внизу
+    private void clamp() {
+        int[] b = bounds();
+        bubbleLp.x = Math.max(b[0], Math.min(b[2], bubbleLp.x));
+        bubbleLp.y = Math.max(b[1], Math.min(b[3], bubbleLp.y));
     }
 
     // текст у нотки: где она, в CSS px окна текста
@@ -292,14 +342,14 @@ public class OverlayService extends Service {
         if (web != null) web.evaluateJavascript("window.rmBubble && rmBubble(" + where() + ")", null);
     }
 
-    // повернули экран (в машине) — нотка снова на экране, текст — за ней
+    // повернули экран (в машине) — нотка на том же краю, текст — за ней
     @Override
     public void onConfigurationChanged(android.content.res.Configuration c) {
         super.onConfigurationChanged(c);
         if (bubble == null) return;
         bubble.postDelayed(() -> {
             if (bubble == null || !bubble.isAttachedToWindow()) return;
-            clamp();
+            toEdge();
             wm.updateViewLayout(bubble, bubbleLp);
             tellBubble();
         }, 300);

@@ -68,11 +68,12 @@ async function ask(path, params) {
   try { r = await fetch(API + path + "?" + new URLSearchParams(params), { signal: AbortSignal.timeout(15000) }); }
   catch { throw new Error("нет связи с базой текстов"); }
   if (r.status === 404) return path === "search" ? [] : null;
+  if (r.status === 429) throw new Error("база текстов просит подождать");
   if (!r.ok) throw new Error(`база текстов не ответила (${r.status})`);
   return r.json();
 }
 
-// → { lines: [{t, text}] | null, plain: "..." | "", song } или null — текста нет; нет связи — бросает
+// → { lines: [{t, text}] | null, plain: "..." | "", duration — длина записи, с, song } или null — текста нет; нет связи — бросает
 export async function findLyrics(video, duration) {
   const song = songOf(video);
   if (!song.title) return null;
@@ -88,5 +89,5 @@ export async function findLyrics(video, duration) {
   if (!found) found = pick(await ask("search", { q: song.title }), song, duration);
   if (!found) return null;
   if (found.instrumental) return { lines: null, plain: "", instrumental: true, song };
-  return { lines: parseLrc(found.syncedLyrics), plain: found.plainLyrics || "", song: { title: found.trackName, artist: found.artistName } };
+  return { lines: parseLrc(found.syncedLyrics), plain: found.plainLyrics || "", duration: found.duration || 0, song: { title: found.trackName, artist: found.artistName } };
 }

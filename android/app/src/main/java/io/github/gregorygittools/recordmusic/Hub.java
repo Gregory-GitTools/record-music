@@ -53,6 +53,7 @@ final class Hub {
             if (s == null || s.getState() != PlaybackState.STATE_PLAYING) recheck();
         }
         @Override public void onMetadataChanged(MediaMetadata m) { push(); }
+        @Override public void onQueueChanged(List<android.media.session.MediaSession.QueueItem> q) { broadcast("queue", "0"); }
         @Override public void onSessionDestroyed() { connect(); }
     };
     private final MediaSessionManager.OnActiveSessionsChangedListener sessions = this::pick;
@@ -172,6 +173,24 @@ final class Hub {
             o.put("at", System.currentTimeMillis());
         } catch (JSONException ignored) { }
         return o.toString();
+    }
+
+    /** очередь плеера (плейлист, что играет): [{title, artist, duration}] — её песни скачиваются заранее (playlist.js) */
+    String queue() {
+        org.json.JSONArray out = new org.json.JSONArray();
+        MediaController c = ctrl;
+        List<android.media.session.MediaSession.QueueItem> q = c == null ? null : c.getQueue();
+        if (q != null) for (android.media.session.MediaSession.QueueItem it : q) {
+            android.media.MediaDescription d = it.getDescription();
+            if (d == null || d.getTitle() == null) continue;
+            android.os.Bundle x = d.getExtras();
+            long ms = x == null ? 0 : x.getLong(MediaMetadata.METADATA_KEY_DURATION, 0);
+            try {
+                out.put(new JSONObject().put("title", d.getTitle().toString())
+                        .put("artist", d.getSubtitle() == null ? "" : d.getSubtitle().toString()).put("duration", ms));
+            } catch (JSONException ignored) { }
+        }
+        return out.toString();
     }
 
     /** {позиция мс, 1 — играет} — для голоса перевода (Voice) */

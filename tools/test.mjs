@@ -72,11 +72,11 @@ await shot("app-settings.png");
 await run(`document.getElementById("sheet").scrollTop = 9999`);
 await sleep(300);
 await shot("app-settings-voice.png");
-// меню плеера: плитки приложений (одно меню за раз — настройки закрываются)
-await run(`document.getElementById("player-btn").click()`);
+// плееры в заголовке: установленные, играющий — кругом
+console.log("плееры в заголовке:", await run(`[...document.querySelectorAll("#heads .btn")].map(b => b.className).join(", ")`));
+await run(`document.getElementById("sheet").hidden = true`);
 await sleep(300);
-await shot("app-player.png");
-await run(`document.querySelector("#player-sheet [data-close]").click()`);
+await shot("app-heads.png");
 // пустой экран (ничего не играет): кнопки плееров
 await run(`document.getElementById("sheet").hidden = true; document.getElementById("lyrics").hidden = true; document.getElementById("idle").hidden = false`);
 await sleep(300);
@@ -92,7 +92,7 @@ await shot("overlay-bottom.png");
 await run(`import("./core/bridge.js").then(b => b.setSettings({ place: "top", shade: false, size: 34 }))`);
 await sleep(800);
 await shot("overlay-top.png");
-const ovl = await run(`({ cur: document.querySelector("#cur .o")?.textContent, tr: document.querySelector("#cur .tr")?.textContent, next: document.querySelector("#nxt .o")?.textContent })`);
+const ovl = await run(`({ cur: document.querySelector("#cur .o")?.textContent, tr: document.querySelector("#cur .tr")?.textContent, lines: document.querySelectorAll("#box .o").length })`);
 console.log("поверх экрана:", JSON.stringify(ovl));
 await run(`import("./core/bridge.js").then(b => b.setSettings({ place: "bottom", shade: true, size: 26 }))`);
 

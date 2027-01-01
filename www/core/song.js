@@ -1,15 +1,13 @@
 // Песня, которая играет сейчас: её текст (LRCLIB), время каждой строки и слова, перевод строк.
-// Одно и то же — в окне приложения и в тексте поверх экрана. Текст и перевод хранятся на устройстве:
-// второй раз песня открывается без сети
-import { findLyrics, songOf } from "./lyrics.js";
+// Одно и то же — в окне приложения и в тексте поверх экрана. Текст и перевод — в библиотеке на телефоне
+// (library.js): песня ищется сначала там, второй раз открывается без сети
+import { findLyrics } from "./lyrics.js";
+import * as lib from "./library.js";
 import { guessLang } from "./guess-lang.js";
 import { translate, translatorReady, route, langName } from "./translate/translate.js";
 import * as rm from "./bridge.js";
 
-const norm = (s) => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-export const keyOf = (src) => { const s = songOf({ title: src.title, author: src.artist }); return `${norm(s.artist)}|${norm(s.title)}`; };
-const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
-const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* память полна — найдём заново */ } };
+export const keyOf = lib.keyOf;
 const HOURS6 = 216e5;
 // сбой сети: первые 3 попытки — подряд, дальше — раз в 20 с (при очередной сверке с плеером)
 const TRIES = 3, RETRY = 20000;
@@ -58,25 +56,35 @@ export function createSong({ canTranslate = () => true, onChange = () => {} } = 
     me.lines = null; me.plain = []; me.tr = []; me.trTitle = ""; me.from = null; me.retry = null;
     if (!src) return status("");
     status("Ищу текст…");
-    // rm-ly2: найденное прежним поиском (мог взять чужую песню) — найти заново.
-    // «Не нашлось» помнится 6 ч; сбой сети не запоминается — ещё раз (3 подряд, потом через 20 с)
-    let found = load("rm-ly2:" + k);
-    if (!found || (found.none && Date.now() - found.at > HOURS6)) {
-      try { found = await findLyrics({ title: src.title, author: src.artist }, (src.duration || 0) / 1000); }
+    // сначала — библиотека. «Не нашлось» помнится 6 ч; сбой сети не запоминается — ещё раз (3 подряд, потом через 20 с).
+    // Скачано заранее из плейлиста (длины песни плеер там не даёт) и длина записи не та — другая версия песни,
+    // строки не в такт: один раз поискать запись этой длины
+    const sec = (src.duration || 0) / 1000;
+    const had = await lib.get(k);
+    if (me.key !== k) return;
+    let found = had?.found;
+    me.own = !!had?.own;
+    const otherCut = found?.lines && !had.own && sec && found.duration && Math.abs(found.duration - sec) > 3 && had.cut !== Math.round(sec);
+    if (!found || (found.none && Date.now() - found.at > HOURS6) || otherCut) {
+      let got;
+      try { got = await findLyrics({ title: src.title, author: src.artist }, sec); }
       catch (e) {
         if (me.key !== k) return;
-        if (++me.tries.find < TRIES) return find(src, k, true);
-        me.retry = { what: "find", at: Date.now() + RETRY };
-        return status(`Текст: ${e.message} — попробую ещё`);
+        if (otherCut) got = found; // нет связи — пока тот, что есть
+        else {
+          if (++me.tries.find < TRIES) return find(src, k, true);
+          me.retry = { what: "find", at: Date.now() + RETRY };
+          return status(`Текст: ${e.message} — попробую ещё`);
+        }
       }
       if (me.key !== k) return;
-      // второе окно могло найти текст, пока искало это: найденное не затирается «не нашлось»
-      const other = load("rm-ly2:" + k);
-      if (!found && other && !other.none) found = other;
-      found = found || { none: true, at: Date.now() };
-      save("rm-ly2:" + k, found);
+      if (otherCut && (!got || got.none)) got = found;
+      // другая запись — прежний перевод к ней не подходит
+      const fresh = otherCut && got !== found;
+      const saved = await lib.put(k, { title: src.title, artist: src.artist, found: got || { none: true, at: Date.now() }, ...(otherCut ? { cut: Math.round(sec) } : {}), ...(fresh ? { tr: null } : {}) });
+      if (me.key !== k) return;
+      found = saved.found;
     }
-    if (me.key !== k) return;
     if (found.none) return status("Текста не нашлось");
     if (found.instrumental) return status("Без слов");
     me.lines = found.lines ? timed(found.lines, (src.duration || 0) / 1000) : null;
@@ -85,8 +93,9 @@ export function createSong({ canTranslate = () => true, onChange = () => {} } = 
     trans();
   }
 
-  // rm-tr2: строки и название песни ({ lines, title }); прежний rm-tr — без названия, переводится заново
-  const trKey = () => `rm-tr2:${me.key}:${me.from}:${me.set.to}`;
+  // перевод в библиотеке: tr["<из>:<на>"] = { lines, title }; trKey — им окна сообщают друг другу о готовом
+  const pair = () => `${me.from}:${me.set.to}`;
+  const trKey = () => `${me.key}|${pair()}`;
   const useTr = (t) => { me.tr = t?.lines || []; me.trTitle = t?.title || ""; };
   const again = (why) => {
     if (++me.tries.trans < TRIES) return trans(true);
@@ -104,8 +113,10 @@ export function createSong({ canTranslate = () => true, onChange = () => {} } = 
     if (!me.set.tr) return;
     if (!me.from) return status("Язык оригинала не узнать — выберите его");
     if (me.from === to) return;
-    const cached = load(trKey());
-    if (cached?.lines) { useTr(cached); return status(me.lines ? "" : "Текст без времени"); }
+    const key0 = trKey();
+    const cached = (await lib.get(k))?.tr?.[pair()];
+    if (me.key !== k || trKey() !== key0) return;
+    if (cached?.lines?.length === me.plain.length) { useTr(cached); return status(me.lines ? "" : "Текст без времени"); }
     if (!canTranslate()) return;
     const from = me.from, key = trKey();
     // список пар не скачался — это сбой сети, а не «такого перевода нет»
@@ -117,7 +128,7 @@ export function createSong({ canTranslate = () => true, onChange = () => {} } = 
       const title = me.src?.title || "";
       const out = await translate([...me.plain, title], from, to, (f, what) => { if (me.key === k) status(`Скачиваю переводчик (${what}) — ${Math.round(f * 100)}%`); });
       const tr = { lines: out.slice(0, me.plain.length), title: title ? out[me.plain.length] : "" };
-      save(key, tr);
+      await lib.put(k, { tr: { [`${from}:${to}`]: tr } });
       rm.translated(key);
       if (me.key !== k || trKey() !== key) return;
       useTr(tr);
@@ -153,12 +164,16 @@ export function createSong({ canTranslate = () => true, onChange = () => {} } = 
     if (old.to !== me.set.to || old.tr !== me.set.tr || old.from[me.key] !== me.set.from[me.key]) trans();
     else changed();
   });
-  rm.on("translated", (key) => {
+  rm.on("translated", async (key) => {
     if (key !== trKey() || me.tr.length) return;
-    useTr(load(key));
+    const t = (await lib.get(me.key))?.tr?.[pair()];
+    if (key !== trKey() || !t) return;
+    useTr(t);
     if (me.retry?.what === "trans") me.retry = null;
     status(me.lines ? "" : "Текст без времени");
   });
+  // песню удалили из библиотеки или загрузили из файла — найти заново
+  me.refind = () => { if (me.src) find(me.src, me.key); };
 
   me.st = rm.state();
   queueMicrotask(pick); // после того, как окно получит me (onChange обращается к нему)

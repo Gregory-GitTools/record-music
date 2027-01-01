@@ -72,6 +72,49 @@ public class MainActivity extends Activity {
         else Bridge.resumeOverlay(this);
     }
 
+    // ---- файл библиотеки: выгрузить / загрузить (Android спрашивает, где) ----
+    private static final int SAVE = 7, OPEN = 8;
+    private String toSave;
+
+    void saveFile(String name, String text) {
+        toSave = text;
+        startActivityForResult(new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("application/json")
+                .putExtra(android.content.Intent.EXTRA_TITLE, name), SAVE);
+    }
+
+    void openFile() {
+        startActivityForResult(new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("*/*"), OPEN);
+    }
+
+    @Override
+    protected void onActivityResult(int code, int result, android.content.Intent data) {
+        super.onActivityResult(code, result, data);
+        android.net.Uri uri = data == null ? null : data.getData();
+        if (result != RESULT_OK || uri == null) { toSave = null; return; }
+        try {
+            if (code == SAVE && toSave != null) {
+                try (java.io.OutputStream o = getContentResolver().openOutputStream(uri, "wt")) { o.write(toSave.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
+                toSave = null;
+                tellFile("{\"saved\":true}");
+            } else if (code == OPEN) {
+                java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+                try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+                    byte[] buf = new byte[65536];
+                    for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
+                }
+                tellFile(new org.json.JSONObject().put("text", b.toString("UTF-8")).toString());
+            }
+        } catch (Exception e) {
+            tellFile("{\"error\":" + org.json.JSONObject.quote(String.valueOf(e.getMessage())) + "}");
+        }
+    }
+
+    private void tellFile(String json) {
+        web.evaluateJavascript("window.rmPush&&rmPush('file'," + json + ")", null);
+    }
+
     @Override
     public void onBackPressed() {
         if (web.canGoBack()) web.goBack(); else super.onBackPressed();
