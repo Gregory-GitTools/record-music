@@ -53,6 +53,9 @@ public class OverlayService extends Service {
     private WindowManager.LayoutParams webLp;
     private WebView web;
     private ImageView bubble, trash;
+    // окно корзины и через кого добавлено (Access или своё): убирается тем же, даже если ещё не нарисовано
+    private View trashFrame;
+    private WindowManager trashWm;
     private WindowManager.LayoutParams bubbleLp;
     private Hub hub;
     private SharedPreferences pos;
@@ -319,6 +322,8 @@ public class OverlayService extends Service {
         lp.y = Math.round(46 * dm.density);
         near = false;
         wm.addView(frame, lp);
+        trashFrame = frame;
+        trashWm = wm;
     }
 
     // палец рядом с корзиной — крышка открыта, корзина крупнее, без красного
@@ -334,12 +339,15 @@ public class OverlayService extends Service {
         trash.animate().scaleX(n ? 1.25f : 1f).scaleY(n ? 1.25f : 1f).setDuration(120).start();
     }
 
+    // убрать окно корзины. Прежде проверялось isAttachedToWindow(): отпустили сразу после появления корзины
+    // (окно добавлено, но ещё не нарисовано) — окно не убиралось и висело, пока жив процесс (его держит Access)
     private void hideTrash() {
-        if (trash == null) return;
-        View f = (View) trash.getParent();
-        if (f.isAttachedToWindow()) wm.removeViewImmediate(f);
         trash = null;
         near = false;
+        if (trashFrame == null) return;
+        try { trashWm.removeViewImmediate(trashFrame); } catch (IllegalArgumentException ignored) { /* уже убрано */ }
+        trashFrame = null;
+        trashWm = null;
     }
 
     private void refresh() {
