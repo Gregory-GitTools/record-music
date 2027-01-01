@@ -14,7 +14,7 @@ export const DEFAULTS = {
   spot: "near", // место текста поверх экрана: near (у нотки) | top | middle | bottom | left | right; прежнее place не берётся
   tr: true, // перевод под строкой
   to: "ru", // язык перевода (app.js TO)
-  shade: true, // тёмная подложка под текстом
+  shade: 3, // тёмная подложка под текстом: 0 — нет, 1…5 — светлее…темнее
   pin: null, // { title, artist, duration } — текст этой песни, пока играет −1 (минусовка)
   shift: {}, // сдвиг текста по песням, с: { "artist|title": 0.5 }
   from: {}, // язык песни, выбранный вручную: { "artist|title": "es" }
@@ -42,6 +42,9 @@ export const state = () => (native ? JSON.parse(native.state()) : { ...demo.st }
 // позиция песни сейчас, мс — по последнему состоянию
 export const position = (st) => (st?.playing ? st.pos + (Date.now() - st.at) * (st.speed || 1) : st?.pos || 0);
 export const control = (what, ms = 0) => (native ? native.control(what, ms) : demo.control(what, ms));
+
+// подложка: 0 — нет, 1…5; до 1.26 была галочкой (true — средняя)
+export const shadeLevel = (v) => (v === true ? 3 : Math.max(0, Math.min(5, +v || 0)));
 
 export function settings() {
   let s = {};

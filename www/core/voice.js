@@ -41,8 +41,8 @@ export function phoneVoices(lang) {
 
 // голос для языка перевода: выбранный для этого языка — или обычный голос телефона, а нет у телефона
 // такого языка (эстонский) — первый свой (Piper)
-export function voiceId(set) {
-  const to = set.to, v = { ...rm.DEFAULTS.voice, ...set.voice };
+export function voiceId(set, to = set.to) {
+  const v = { ...rm.DEFAULTS.voice, ...set.voice };
   const phone = phoneVoices(to), own = piperVoices(to);
   const ok = (id) => (id?.startsWith("piper:") ? own.some((p) => p.id === id)
     : id?.startsWith("tts:") && (phone === null || (phone.length > 0 && (id === "tts:" || phone.some((p) => p.id === id)))));
@@ -59,14 +59,14 @@ async function base64(blob) {
 }
 
 // проба голоса из настроек (кнопка «Проба»)
-export async function sample(set, onStatus) {
-  const v = { ...rm.DEFAULTS.voice, ...set.voice, id: voiceId(set) };
-  const text = SAMPLES[set.to] || SAMPLE;
+export async function sample(set, onStatus, lang = set.to) {
+  const v = { ...rm.DEFAULTS.voice, ...set.voice, id: voiceId(set, lang) };
+  const text = SAMPLES[lang] || SAMPLE;
   if (v.id.startsWith("piper:")) {
     const clip = await synth(text, v.id.slice(6), (f, what) => onStatus?.(`Скачиваю голос (${what}) — ${Math.round(f * 100)}%`));
     onStatus?.("");
     rm.call("voicePlay", await base64(wav(clip)));
-  } else rm.call("voiceSay", text);
+  } else rm.call("voiceSay", text, lang);
 }
 
 // реплики песни → телефону; song — createSong() окна, которое читает (текст поверх экрана)
@@ -77,19 +77,20 @@ export function createVoice(song, { active = () => true } = {}) {
 
   function update() {
     if (!active()) { sent = null; job++; return; }
-    const v = { ...rm.DEFAULTS.voice, ...song.set.voice, id: voiceId(song.set) };
-    const on = v.on && !!song.lines && song.tr.length > 0;
-    const sig = on ? [song.key, song.set.to, song.shift(), v.when, v.id].join("|") : "";
+    const lang = song.sayLang || song.set.to;
+    const v = { ...rm.DEFAULTS.voice, ...song.set.voice, id: voiceId(song.set, lang) };
+    const on = v.on && !!song.lines && song.say.length > 0;
+    const sig = on ? [song.key, lang, song.shift(), v.when, v.id].join("|") : "";
     if (sig === sent) return;
     sent = sig;
     const my = ++job;
     if (!on) { rm.call("voiceCues", JSON.stringify({ sig: "", items: [] })); return; }
     const shift = song.shift();
     const items = song.lines
-      .map((l, i) => ({ i, t: Math.max(0, Math.round(((v.when === "start" ? l.t : l.end) - shift) * 1000)), text: (song.tr[i] || "").trim() }))
+      .map((l, i) => ({ i, t: Math.max(0, Math.round(((v.when === "start" ? l.t : l.end) - shift) * 1000)), text: (song.say[i] || "").trim() }))
       .filter((c) => c.text);
     // own — свой голос (Piper): его звука для реплики нет — телефон молчит, а не читает другим голосом
-    rm.call("voiceCues", JSON.stringify({ sig, own: v.id.startsWith("piper:"), items: items.map(({ t, text }) => ({ t, text })) }));
+    rm.call("voiceCues", JSON.stringify({ sig, lang, own: v.id.startsWith("piper:"), items: items.map(({ t, text }) => ({ t, text })) }));
     if (v.id.startsWith("piper:")) clips(my, sig, v.id.slice(6), items);
   }
 

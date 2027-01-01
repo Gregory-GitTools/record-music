@@ -178,11 +178,13 @@ public class OverlayService extends Service {
         wm.addView(web, lp);
     }
 
-    private GradientDrawable circle(String fill) {
+    // нотка — как круглые кнопки вверху окна приложения: 48 dp, тонкий кант, фон окна
+    private GradientDrawable plate(String fill, String kant) {
+        float d = getResources().getDisplayMetrics().density;
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.OVAL);
         bg.setColor(Color.parseColor(fill));
-        bg.setStroke(Math.max(1, Math.round(getResources().getDisplayMetrics().density)), Color.parseColor("#44444d"));
+        bg.setStroke(Math.max(1, Math.round(d)), Color.parseColor(kant));
         return bg;
     }
 
@@ -192,7 +194,7 @@ public class OverlayService extends Service {
         int size = Math.round(48 * dm.density);
         bubble = new ImageView(this);
         bubble.setImageResource(R.drawable.ic_note_line);
-        int pad = Math.round(10 * dm.density);
+        int pad = Math.round(6 * dm.density); // значок — как в кнопке окна: на 12 dp меньше кнопки
         bubble.setPadding(pad, pad, pad, pad);
         bubble.setContentDescription("Играть");
         // координаты — от угла экрана (как у окна текста): текст у нотки знает, где она
@@ -418,7 +420,7 @@ public class OverlayService extends Service {
         boolean on = hub.now()[1] == 1;
         if (on == lit && bubble.getBackground() != null) return;
         lit = on;
-        bubble.setBackground(circle(on ? "#2f4a6e" : "#26262c"));
+        bubble.setBackground(on ? plate("#2f4a6e", "#a6a6b2") : plate("#1b1b1f", "#4a4a55"));
         bubble.setContentDescription(on ? "Пауза" : "Играть");
     }
 

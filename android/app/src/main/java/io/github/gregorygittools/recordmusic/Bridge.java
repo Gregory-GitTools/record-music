@@ -71,7 +71,7 @@ final class Bridge {
     @JavascriptInterface public String ttsVoices(String lang) { return Voice.get(ctx).voices(lang); }
     @JavascriptInterface public void voiceCues(String json) { Voice.get(ctx).cues(json); }
     @JavascriptInterface public void voiceClip(String sig, int k, String b64) { Voice.get(ctx).clip(sig, k, b64); }
-    @JavascriptInterface public void voiceSay(String text) { Voice.get(ctx).sample(text); }
+    @JavascriptInterface public void voiceSay(String text, String lang) { Voice.get(ctx).sample(text, lang); }
     @JavascriptInterface public void voicePlay(String b64) { Voice.get(ctx).sampleClip(b64); }
     @JavascriptInterface public String update() { return Updater.get(ctx).status(); }
     @JavascriptInterface public void checkUpdate() { Updater.get(ctx).check(); }

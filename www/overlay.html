@@ -13,7 +13,12 @@
       padding: 8px 16px; border-radius: 10px; text-align: center;
       transition: opacity 0.3s;
     }
-    #box.shade { background: rgba(0, 0, 0, 0.45); }
+    /* подложка: 5 оттенков — от лёгкой до почти чёрной */
+    #box.shade1 { background: rgba(0, 0, 0, 0.2); }
+    #box.shade2 { background: rgba(0, 0, 0, 0.33); }
+    #box.shade3 { background: rgba(0, 0, 0, 0.45); }
+    #box.shade4 { background: rgba(0, 0, 0, 0.6); }
+    #box.shade5 { background: rgba(0, 0, 0, 0.78); }
     #box.off { opacity: 0; }
     body.bottom #box { bottom: 9vh; }
     body.middle #box { top: 50%; transform: translate(-50%, -50%); }
@@ -27,6 +32,7 @@
     /* песня и перевод названия — крупно, читается на ходу */
     /* название и его перевод — одного размера со строками песни; перевод — шрифтом перевода (karaoke.css .tr) */
     #head { font-size: var(--size); line-height: 1.15; font-weight: 700; color: #fff; text-shadow: var(--outline); margin-bottom: 6px; }
+    #head .hname { display: block; }
     #head .htr { display: block; font-weight: 500; color: var(--tr-color); }
     #head:empty { display: none; }
     .cur { min-height: 1px; }
@@ -60,7 +66,7 @@
       if (sig === headSig) return;
       headSig = sig;
       if (!on) return head.replaceChildren();
-      head.textContent = [st.artist, st.title].filter(Boolean).join(" — ");
+      head.replaceChildren(Object.assign(document.createElement("span"), { className: "hname", textContent: [st.artist, st.title].filter(Boolean).join(" — ") }));
       if (tr) head.append(Object.assign(document.createElement("span"), { className: "htr", textContent: tr }));
     }
     function showHead() { headOff = Date.now() + 5000; }
@@ -99,7 +105,7 @@
       const s = song.set;
       document.body.className = s.spot;
       document.documentElement.style.setProperty("--size", s.size + "px");
-      box.classList.toggle("shade", s.shade);
+      for (let n = 1; n <= 5; n++) box.classList.toggle("shade" + n, rm.shadeLevel(s.shade) === n);
       box.classList.toggle("no-tr", !s.tr);
     }
 

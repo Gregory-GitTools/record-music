@@ -34,7 +34,6 @@ function toast(text) {
   toastTimer = setTimeout(() => { $("toast").hidden = true; }, 3500);
 }
 
-const PLAYER_TINT = { "com.google.android.apps.youtube.music": "#5c1f22", "com.spotify.music": "#1d4d30", demo: "#5c1f22" };
 function render() {
   const st = song.st || {};
   const s = song.set;
@@ -47,8 +46,6 @@ function render() {
   $("artist").textContent = s.pin ? `${src.artist || ""} · −1: ${st.title || "…"}` : st.artist || "";
   $("state").textContent = song.status;
   $("play-icon").setAttribute("d", st.playing ? "M8 5v14M16 5v14" : "M8 5v14l11-7z");
-  // название песни — подложка цветом играющего плеера, приглушённым (ночью не слепит); другой плеер — --active
-  $("now").style.background = st.title ? PLAYER_TINT[st.app] || "var(--active)" : "";
   $("minus").classList.toggle("on", !!s.pin);
   document.documentElement.style.setProperty("--size", s.size + "px");
   $("lyrics").classList.toggle("no-tr", !s.tr);
@@ -119,13 +116,14 @@ function renderSheet() {
   $("quiet-row").hidden = !rm.isApp;
   // колокольчик: предупреждение есть — колокольчик, убрано — зачёркнутый
   $("quiet").replaceChildren(svg(ICONS[rm.call("quietOn") ? "quiet" : "bell"]));
-  $("shade").checked = s.shade;
+  const shade = rm.shadeLevel(s.shade);
+  for (const b of $("shade").children) b.classList.toggle("on", +b.dataset.shade === shade);
   $("size").textContent = s.size;
   const sh = song.shift();
   $("shift").textContent = `${sh > 0 ? "+" : ""}${sh.toLocaleString("ru")} с`;
   $("to").value = s.tr ? s.to : "";
   const manual = song.key && s.from[song.key];
-  $("from").options[0].text = song.from && !manual ? `Сам: ${langName(song.from)}` : "Сам";
+  $("from").options[0].text = song.from && !manual ? `Свой: ${langName(song.from)}` : "Свой";
   $("from").value = manual || "auto";
   const v = voiceSet();
   $("von").checked = v.on;
@@ -148,7 +146,7 @@ const clamp = (x, a, b) => Math.round(Math.min(b, Math.max(a, x)) * 10) / 10;
 // выбор голоса — свой для каждого языка перевода: голоса телефона и свои (Piper)
 let listed = "";
 function voiceList() {
-  const to = song.set.to, phone = phoneVoices(to) ?? [], own = piperVoices(to);
+  const to = song.sayLang || song.set.to, phone = phoneVoices(to) ?? [], own = piperVoices(to);
   const hasPhone = phone.length > 0 || phoneVoices(to) === null;
   const sig = [to, hasPhone, ...phone.map((x) => x.id), ...own.map((x) => x.id)].join(",");
   if (sig !== listed) {
@@ -168,11 +166,11 @@ function voiceList() {
     }
     $("voice").replaceChildren(...groups);
   }
-  $("voice").value = voiceId(song.set);
+  $("voice").value = voiceId(song.set, to);
 }
 rm.on("voices", () => { listed = ""; voiceList(); });
 
-$("voice").onchange = () => setVoice({ by: { ...voiceSet().by, [song.set.to]: $("voice").value } });
+$("voice").onchange = () => setVoice({ by: { ...voiceSet().by, [song.sayLang || song.set.to]: $("voice").value } });
 $("von").onchange = () => {
   const on = $("von").checked;
   setVoice({ on });
@@ -203,7 +201,7 @@ $("share").onclick = async () => {
 };
 $("sample").onclick = async () => {
   if (!rm.isApp) return toast("Голос — в приложении на телефоне");
-  try { await sample(song.set, (t) => { $("voice-state").textContent = t; }); }
+  try { await sample(song.set, (t) => { $("voice-state").textContent = t; }, song.sayLang || song.set.to); }
   catch (e) { $("voice-state").textContent = `Голос не загрузился: ${e.message}`; }
 };
 
@@ -214,9 +212,10 @@ function perSong(field, value) {
   rm.setSettings({ [field]: all });
 }
 
-$("from").replaceChildren(new Option("Сам", "auto"), ...FROM.map((c) => new Option(langName(c), c)));
-// перевод: «Нет» — без перевода, язык — перевод на него
-$("to").replaceChildren(new Option("Нет", ""), ...TO.map((c) => new Option(langName(c), c)));
+$("from").replaceChildren(new Option("Свой", "auto"), ...FROM.map((c) => new Option(langName(c), c)));
+// перевод: «Свой» — без перевода, голос читает строки песни на её языке (так же — если выбран язык песни);
+// «Нет» — без перевода и без голоса; язык — перевод на него
+$("to").replaceChildren(new Option("Свой", "self"), new Option("Нет", ""), ...TO.map((c) => new Option(langName(c), c)));
 $("from").onchange = () => perSong("from", $("from").value === "auto" ? null : $("from").value);
 $("to").onchange = () => rm.setSettings($("to").value ? { tr: true, to: $("to").value } : { tr: false });
 $("show").onchange = () => rm.setSettings({ show: $("show").checked });
@@ -238,7 +237,23 @@ for (const b of folds) {
 $("fold-all").onclick = () => { const closed = !folds.every((f) => folded[f.dataset.fold]); for (const b of folds) setFold(b, closed); };
 $("quiet").onclick = () => rm.call("openQuiet");
 $("spot").onchange = () => rm.setSettings({ spot: $("spot").value });
-$("shade").onchange = () => rm.setSettings({ shade: $("shade").checked });
+// подложка — 5 оттенков; нажали выбранный ещё раз — подложки нет
+for (const b of $("shade").children) b.onclick = () => rm.setSettings({ shade: rm.shadeLevel(song.set.shade) === +b.dataset.shade ? 0 : +b.dataset.shade });
+// по умолчанию — вторым нажатием; своё у песен (сдвиг, язык оригинала) и −1 остаются
+let resetArm = 0;
+$("reset").onclick = () => {
+  if (Date.now() > resetArm) {
+    resetArm = Date.now() + 4000;
+    $("reset").classList.add("on");
+    toast("Ещё раз — все настройки по умолчанию");
+    setTimeout(() => $("reset").classList.remove("on"), 4000);
+    return;
+  }
+  resetArm = 0; $("reset").classList.remove("on");
+  const { pin, shift, from, ...rest } = rm.DEFAULTS;
+  rm.setSettings(structuredClone(rest));
+  toast("Настройки — по умолчанию");
+};
 $("size-minus").onclick = () => rm.setSettings({ size: Math.max(14, song.set.size - 2) });
 $("size-plus").onclick = () => rm.setSettings({ size: Math.min(48, song.set.size + 2) });
 $("shift-minus").onclick = () => perSong("shift", Math.round((song.shift() - 0.5) * 10) / 10);

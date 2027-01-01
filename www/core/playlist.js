@@ -55,7 +55,7 @@ export function createPlaylist(song, canRun) {
     if (f.none || f.instrumental || !set.tr) return;
     const plain = f.lines ? f.lines.map((l) => l.text) : String(f.plain || "").split(/\r?\n/);
     const from = set.from[key] || guessLang(plain.join("\n")), to = set.to;
-    if (!from || from === to || had.tr?.[`${from}:${to}`] || !(await translatorReady()) || !route(from, to)) return;
+    if (!from || from === to || to === "self" || had.tr?.[`${from}:${to}`] || !(await translatorReady()) || !route(from, to)) return;
     try {
       const out = await translate([...plain, x.title], from, to);
       await lib.put(key, { tr: { [`${from}:${to}`]: { lines: out.slice(0, plain.length), title: out[plain.length] } } });

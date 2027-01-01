@@ -52,7 +52,7 @@ button, select { font: inherit; color: inherit; }
 
 .top { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--gap); padding: var(--gap) var(--gap) 0; }
 /* название песни — во всю ширину окна, без рамки и полей по бокам; подложка — цветом играющего плеера (app.js) */
-.top > .now { order: 2; flex: 1 1 100%; min-width: 0; margin: 0 calc(-1 * var(--gap)); padding: 6px calc(var(--gap) + 10px); background: var(--panel-hover); }
+.top > .now { order: 2; flex: 1 1 100%; min-width: 0; padding: 6px 16px; border-radius: 6px; background: var(--panel-hover); } /* цветом нажатой «играть», без рамки и не во всю ширину */
 .now-title { font-size: 24px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .title-tr { font-weight: 400; color: var(--muted); }
 .title-tr:not(:empty)::before { content: " · "; }
@@ -108,10 +108,11 @@ button, select { font: inherit; color: inherit; }
 #settings-btn { position: relative; }
 #settings-btn .dot { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--sung, #6aa9ff); box-shadow: 0 0 0 2px var(--bg); }
 #app-ver { font-weight: 400; color: var(--text); margin-left: 6px; }
-.chip.upd { min-width: 120px; padding: 0 8px; }
-/* «Установить» и сразу «i»; справа — кнопка установки */
-#upd-row > span:first-child { flex: none; }
-#howto-btn { margin-right: auto; }
+/* «Последняя» и «Отправить» — одной ширины, друг под другом; справа — столбик кнопок (книжка, «i», пусто) */
+.chip.upd, #share { flex: none; width: calc(var(--pick) - var(--small) - 8px); padding: 0 4px; justify-content: center; }
+.gap-btn { flex: none; width: var(--small); }
+#share { gap: 2px; }
+#share > svg { width: 21px; height: 21px; }
 .chip.upd.new { background: var(--active); box-shadow: inset 0 0 0 1px var(--btn); color: var(--text); }
 .opt { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 60px; font-size: 16px; border-top: 1px solid var(--line); }
 .opt > span:first-child { flex: 1 1 auto; min-width: 0; color: var(--label); display: flex; align-items: center; gap: 10px; }
@@ -164,14 +165,15 @@ button, select { font: inherit; color: inherit; }
 /* число: свайп вправо — больше, влево — меньше */
 .step b { min-width: 56px; line-height: var(--small); text-align: center; font-weight: 500; font-variant-numeric: tabular-nums; touch-action: pan-y; cursor: ew-resize; }
 /* списки — свои: одной ширины (до левого края «−»), выпадающий — цветом меню, выбранное — белым */
-.pick { flex: none; width: var(--pick); height: var(--small); display: flex; align-items: center; gap: 4px; padding: 0 4px 0 10px; border: 0; border-radius: var(--radius); background: transparent; box-shadow: inset 0 0 0 1px var(--kant); color: var(--text); cursor: pointer; text-align: left; }
+/* списки — крупно, читается в машине */
+.pick { flex: none; width: var(--pick); height: var(--small); font-size: 18px; display: flex; align-items: center; gap: 4px; padding: 0 4px 0 10px; border: 0; border-radius: var(--radius); background: transparent; box-shadow: inset 0 0 0 1px var(--kant); color: var(--text); cursor: pointer; text-align: left; }
 .pick > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick > svg { width: 22px; height: 22px; flex: none; fill: none; stroke: var(--btn); stroke-width: 1.7px; stroke-linecap: round; stroke-linejoin: round; }
 .pick-menu { position: fixed; z-index: 40; overflow-y: auto; border-radius: var(--radius); background: var(--panel); box-shadow: inset 0 0 0 1px var(--kant), var(--shadow); }
-.pick-item { display: block; width: 100%; min-height: var(--small); padding: 8px 10px; border: 0; background: none; color: var(--label); text-align: left; cursor: pointer; }
+.pick-item { display: block; width: 100%; min-height: var(--button); padding: 8px 10px; font-size: 18px; border: 0; background: none; color: var(--label); text-align: left; cursor: pointer; }
 .pick-item.on { color: var(--text); }
 .pick-item:active { background: var(--panel-hover); }
-.pick-group { padding: 10px 10px 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--label); }
+.pick-group { padding: 10px 10px 4px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--label); }
 /* описание и установка — на весь экран поверх настроек */
 .sheet.page { z-index: 21; font-size: 16px; line-height: 1.5; }
 .page h3 { margin: 18px 0 4px; font-size: 17px; font-weight: 400; letter-spacing: 0.05em; text-transform: uppercase; color: var(--label); }
@@ -185,4 +187,15 @@ button, select { font: inherit; color: inherit; }
 }
 .sheet-head > span { flex: 1; }
 /* свернуть / развернуть все разделы — справа в заголовке настроек */
+/* подложка — 5 квадратиков от светлой до тёмной, без рамки; выбранный — с белой точкой */
+.shades { flex: none; width: var(--pick); display: flex; justify-content: space-between; }
+.shades > button { width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius); cursor: pointer; display: grid; place-items: center; }
+.shades > button:nth-child(1) { background: #8c8c96; }
+.shades > button:nth-child(2) { background: #6c6c75; }
+.shades > button:nth-child(3) { background: #4e4e56; }
+.shades > button:nth-child(4) { background: #36363d; }
+.shades > button:nth-child(5) { background: #0e0e10; }
+.shades > button.on::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--text); }
+/* колокольчик предупреждения — крупнее (130 %) */
+#quiet > svg { width: 31px; height: 31px; }
 #fold-all { width: 52px; height: var(--button); margin-left: 0; }

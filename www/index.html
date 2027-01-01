@@ -50,10 +50,10 @@
   </footer>
 
   <div class="sheet" id="sheet" hidden>
-    <div class="sheet-head"><span>Настройки</span><button class="btn" id="sheet-close" data-close><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><button class="fold" id="fold-all"><svg viewBox="0 0 24 24"><path d="M5 8h14l-7 9z"/></svg></button></div>
-    <div class="opt"><span data-i="app">Приложение <b id="app-ver"></b></span><button class="btn small" id="about-btn" data-i="book"></button></div>
-    <div class="opt" id="upd-row" hidden><span data-i="down">Установить</span><button class="btn small" id="howto-btn" data-i="info"></button><button class="chip upd" id="upd"></button></div>
-    <div class="opt"><span data-i="share">Поделиться</span><button class="chip" id="share" data-i="send">Отправить</button></div>
+    <div class="sheet-head"><span>Настройки</span><button class="btn" id="reset" title="По умолчанию"><svg viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v3.5H8"/></svg></button><button class="btn" id="sheet-close" data-close><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><button class="fold" id="fold-all"><svg viewBox="0 0 24 24"><path d="M5 8h14l-7 9z"/></svg></button></div>
+    <div class="opt"><span data-i="app">Record Music <b id="app-ver"></b></span><button class="btn small" id="about-btn" data-i="book"></button></div>
+    <div class="opt" id="upd-row" hidden><span data-i="down">Установить</span><button class="chip upd" id="upd"></button><button class="btn small" id="howto-btn" data-i="info"></button></div>
+    <div class="opt"><span data-i="share">Поделиться</span><button class="chip" id="share" data-i="send">Отправить</button><i class="gap-btn"></i></div>
     <div id="get-sec">
       <div class="sheet-sub"><button class="fold" data-fold="get-players"><svg viewBox="0 0 24 24"><path d="M5 8h14l-7 9z"/></svg></button><span data-i="player">Плеер</span></div>
       <div class="players sec" id="get-players"></div>
@@ -64,7 +64,7 @@
       <div class="opt"><span data-i="tr">Перевод</span><select id="to"></select></div>
       <div class="opt"><span data-i="size">Размер</span><span class="step"><button class="btn small" id="size-minus"></button><b id="size"></b><button class="btn small" id="size-plus"></button></span></div>
       <div class="opt by-show"><span data-i="place">Место</span><select id="spot"><option value="near">У нотки</option><option value="top">Вверху</option><option value="middle">В центре</option><option value="bottom">Внизу</option><option value="right">Справа</option><option value="left">Слева</option></select></div>
-      <label class="opt check by-show"><span data-i="shade">Подложка</span><input type="checkbox" id="shade"></label>
+      <div class="opt by-show"><span data-i="shade">Подложка</span><span class="shades" id="shade"><button data-shade="1"></button><button data-shade="2"></button><button data-shade="3"></button><button data-shade="4"></button><button data-shade="5"></button></span></div>
       <div class="opt"><span data-i="shift">Сдвиг текста</span><span class="step"><button class="btn small" id="shift-minus"></button><b id="shift"></b><button class="btn small" id="shift-plus"></button></span></div>
       <div class="opt" id="quiet-row" hidden><span data-i="bell">Предупреждение в шторке</span><button class="btn small" id="quiet"></button></div>
     </div>

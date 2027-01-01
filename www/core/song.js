@@ -35,7 +35,7 @@ function timed(lines, duration) {
 // canTranslate() — переводить ли в этом окне (второе окно возьмёт готовый перевод из памяти)
 export function createSong({ canTranslate = () => true, onChange = () => {} } = {}) {
   // trTitle — перевод названия песни; retry — когда снова искать текст или переводить после сбоя сети
-  const me = { st: null, set: rm.settings(), key: null, src: null, lines: null, plain: [], tr: [], trTitle: "", from: null, status: "", retry: null, tries: { find: 0, trans: 0 } };
+  const me = { st: null, set: rm.settings(), key: null, src: null, lines: null, plain: [], tr: [], say: [], sayLang: "", trTitle: "", from: null, status: "", retry: null, tries: { find: 0, trans: 0 } };
   const changed = () => onChange(me);
   const status = (s) => { me.status = s; changed(); };
 
@@ -53,7 +53,7 @@ export function createSong({ canTranslate = () => true, onChange = () => {} } = 
   // again — повтор после сбоя сети (счёт попыток не сбрасывается)
   async function find(src, k, again = false) {
     if (!again) me.tries = { find: 0, trans: 0 };
-    me.lines = null; me.plain = []; me.tr = []; me.trTitle = ""; me.from = null; me.retry = null;
+    me.lines = null; me.plain = []; me.tr = []; me.say = []; me.trTitle = ""; me.from = null; me.retry = null;
     if (!src) return status("");
     status("Ищу текст…");
     // сначала — библиотека. «Не нашлось» помнится 6 ч; сбой сети не запоминается — ещё раз (3 подряд, потом через 20 с).
@@ -96,7 +96,7 @@ export function createSong({ canTranslate = () => true, onChange = () => {} } = 
   // перевод в библиотеке: tr["<из>:<на>"] = { lines, title }; trKey — им окна сообщают друг другу о готовом
   const pair = () => `${me.from}:${me.set.to}`;
   const trKey = () => `${me.key}|${pair()}`;
-  const useTr = (t) => { me.tr = t?.lines || []; me.trTitle = t?.title || ""; };
+  const useTr = (t) => { me.tr = me.say = t?.lines || []; me.trTitle = t?.title || ""; };
   const again = (why) => {
     if (++me.tries.trans < TRIES) return trans(true);
     me.retry = { what: "trans", at: Date.now() + RETRY };
@@ -104,15 +104,18 @@ export function createSong({ canTranslate = () => true, onChange = () => {} } = 
   };
   async function trans(retrying = false) {
     if (!retrying) me.tries.trans = 0;
-    const k = me.key, to = me.set.to;
+    const k = me.key;
     if (!me.plain.length) return;
     me.from = me.set.from[k] || guessLang(me.plain.join("\n"));
+    // «Свой» — без перевода, голос читает строки песни на её языке; выбран язык песни — так же
+    const to = me.set.to === "self" ? me.from : me.set.to;
     me.tr = []; me.trTitle = "";
+    me.say = []; me.sayLang = to || "";
     if (me.retry?.what === "trans") me.retry = null;
     changed();
     if (!me.set.tr) return;
     if (!me.from) return status("Язык оригинала не узнать — выберите его");
-    if (me.from === to) return;
+    if (me.from === to) { me.say = me.plain; return changed(); }
     const key0 = trKey();
     const cached = (await lib.get(k))?.tr?.[pair()];
     if (me.key !== k || trKey() !== key0) return;

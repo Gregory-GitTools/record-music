@@ -80,7 +80,9 @@ final class Voice {
         return by == null ? "tts:" : by.optString(lang(), "tts:");
     }
 
+    private String cueLang = ""; // язык реплик песни: перевод — язык перевода, «Свой» — язык песни
     private String lang() {
+        if (!cueLang.isEmpty()) return cueLang;
         try { return new JSONObject(hub.settings()).optString("to", "ru"); } catch (JSONException e) { return "ru"; }
     }
 
@@ -215,6 +217,7 @@ final class Voice {
                 s = o.optString("sig", "");
                 items = o.optJSONArray("items");
                 own = o.optBoolean("own", false);
+                cueLang = o.optString("lang", "");
             } catch (JSONException e) { return; }
             if (s.equals(sig)) return;
             sig = s;
@@ -291,7 +294,7 @@ final class Voice {
     }
 
     // ---- проба из настроек ----
-    void sample(String text) { hub.main.post(() -> { hush(); say(text); }); }
+    void sample(String text, String lang) { hub.main.post(() -> { hush(); if (lang != null && !lang.isEmpty()) cueLang = lang; say(text); }); }
 
     void sampleClip(String b64) {
         byte[] data;
