@@ -70,6 +70,9 @@ button, select { font: inherit; color: inherit; }
 .heads { display: flex; gap: var(--gap); }
 .btn.pl > img { width: 30px; height: 30px; border-radius: 50%; filter: grayscale(1); opacity: 0.6; }
 .btn.pl.now { box-shadow: none; background: none; }
+/* в окне со словами кнопки плеера и плееров — круглые; в настройках — почти квадратные */
+.top .btn, .controls .btn { border-radius: 50%; }
+.top > .btn, .heads { flex: none; }
 .btn.pl.now > svg, .btn.pl.now > img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; filter: none; opacity: 1; }
 .gate > img { width: 120px; opacity: 0.5; } /* только знак приложения — не значки плееров в плитках */
 .wide { height: 42px; padding: 0 22px; border: 0; border-radius: var(--radius); background: var(--active); box-shadow: inset 0 0 0 1px var(--btn); font-weight: 600; cursor: pointer; }

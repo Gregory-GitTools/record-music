@@ -309,18 +309,14 @@ final class Hub {
 
     /**
      * плееры для выбора: [{id, name, on — стоит на телефоне, icon — его значок (data:), now — играет}].
-     * Кроме знакомых — все музыкальные приложения телефона (Яндекс Музыка, VK, свой плеер…): их находит Android —
-     * у них есть служба медиатеки (для Android Auto) или раздел «Музыка» (не «играть по запросу» — его умеет и Google); id такого — пакет
+     * Только музыкальные плееры из PLAYERS: поиск всех «музыкальных» приложений находил и Google, и YouTube — лишнее
      */
     String players() {
         org.json.JSONArray out = new org.json.JSONArray();
         android.content.pm.PackageManager pm = ctx.getPackageManager();
         MediaController c = ctrl;
         String now = c == null ? "" : c.getPackageName();
-        java.util.Set<String> seen = new java.util.HashSet<>();
-        seen.add(ctx.getPackageName());
         for (String[] x : PLAYERS) {
-            seen.add(x[1]);
             JSONObject o = new JSONObject();
             try {
                 o.put("id", x[0]).put("name", x[3]).put("now", x[1].equals(now));
@@ -330,18 +326,6 @@ final class Hub {
                 } catch (android.content.pm.PackageManager.NameNotFoundException e) { o.put("on", false); }
             } catch (JSONException ignored) { }
             out.put(o);
-        }
-        java.util.List<String> more = new java.util.ArrayList<>();
-        if (!now.isEmpty()) more.add(now);
-        for (android.content.pm.ResolveInfo r : pm.queryIntentServices(new Intent("android.media.browse.MediaBrowserService"), 0)) more.add(r.serviceInfo.packageName);
-        for (android.content.pm.ResolveInfo r : pm.queryIntentActivities(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC), 0)) more.add(r.activityInfo.packageName);
-        for (String pkg : more) {
-            if (!seen.add(pkg) || pm.getLaunchIntentForPackage(pkg) == null) continue;
-            try {
-                android.content.pm.ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
-                out.put(new JSONObject().put("id", pkg).put("name", pm.getApplicationLabel(ai).toString())
-                        .put("now", pkg.equals(now)).put("on", true).put("icon", png(pm.getApplicationIcon(ai))));
-            } catch (Exception ignored) { }
         }
         return out.toString();
     }
