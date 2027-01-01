@@ -50,7 +50,7 @@ button, select { font: inherit; color: inherit; }
 .btn.minus { font-size: 16px; font-weight: 600; }
 
 .top { display: flex; align-items: center; gap: var(--gap); padding: var(--gap) var(--gap) 0 16px; }
-.now { flex: 1; min-width: 0; }
+.top > .now { flex: 1; min-width: 0; }
 .now-title { font-size: 24px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .title-tr { font-weight: 400; color: var(--muted); }
 .title-tr:not(:empty)::before { content: " · "; }
