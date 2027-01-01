@@ -3,7 +3,7 @@
 // Среди кандидатов и языки без моделей переводчика (немецкий, финский…): выиграл такой — null, а не ошибка
 // «финский как эстонский». Не уверен (мало слов, ничья) — тоже null. guessLang(text) → "et" | "en" | … | null
 const WORDS = {
-  en: "the and of in is to with from for on at by this was are which near built",
+  en: "the and of in is to with from for on at by this was are which near built you your me my we it that love be",
   et: "ja on ei see ka ning oli mis kus kui või aastal juures asub üks seal",
   es: "el la los las y de del en es por con una para que se al",
   fr: "le la les et des du est une pour dans sur au avec par qui",
@@ -39,7 +39,8 @@ export function guessLang(text) {
   if (share(/\p{Script=Arabic}/gu) > 0.5) return "ar";
   if (share(/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/gu) > 0.3) return "ja";
   if (share(/\p{Script=Latin}/gu) < 0.7) return null;
-  const words = s.match(/\p{L}+/gu);
+  // каждое слово — один раз: припев «na na na» не перевешивает весь текст песни
+  const words = [...new Set(s.match(/\p{L}+/gu))];
   const score = {};
   for (const [k, set] of Object.entries(SETS)) score[k] = words.filter((w) => set.has(w)).length;
   for (const [k, re] of Object.entries(LETTERS)) score[k] = (score[k] || 0) + Math.min(3, (s.match(re) || []).length);

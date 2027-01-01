@@ -49,6 +49,7 @@ final class Voice {
     private TextToSpeech tts;
     private boolean ttsReady;
     private String sig = "";
+    private boolean own; // реплики своим голосом (Piper) — без подмены голосом телефона
     private final List<Long> times = new ArrayList<>();
     private final List<String> texts = new ArrayList<>();
     private final Map<Integer, File> clips = new HashMap<>();
@@ -213,6 +214,7 @@ final class Voice {
                 JSONObject o = new JSONObject(json);
                 s = o.optString("sig", "");
                 items = o.optJSONArray("items");
+                own = o.optBoolean("own", false);
             } catch (JSONException e) { return; }
             if (s.equals(sig)) return;
             sig = s;
@@ -285,7 +287,7 @@ final class Voice {
     private void speak(int k) {
         File f = clips.get(k);
         if (f != null && f.exists()) play(f);
-        else say(texts.get(k)); // звук Piper ещё не готов — телефонным голосом
+        else if (!own) say(texts.get(k)); // свой голос (Piper) не успел — строка пропускается, другим голосом не читается
     }
 
     // ---- проба из настроек ----

@@ -107,7 +107,8 @@ function phonemes(text, lang) {
       printErr: () => {},
       locateFile: (f) => f,
     }).then((m) => {
-      m.callMain(["-l", lang, "--input", JSON.stringify([{ text }]), "--espeak_data", "/espeak-ng-data"]);
+      // упало на строке — ошибка, а не вечное ожидание (иначе следующие строки не озвучиваются)
+      try { m.callMain(["-l", lang, "--input", JSON.stringify([{ text }]), "--espeak_data", "/espeak-ng-data"]); } catch (e) { return reject(e); }
       out ? resolve(out) : reject(new Error("произношение не посчиталось"));
     }, reject);
   });

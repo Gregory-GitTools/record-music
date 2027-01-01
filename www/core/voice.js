@@ -88,7 +88,8 @@ export function createVoice(song, { active = () => true } = {}) {
     const items = song.lines
       .map((l, i) => ({ i, t: Math.max(0, Math.round(((v.when === "start" ? l.t : l.end) - shift) * 1000)), text: (song.tr[i] || "").trim() }))
       .filter((c) => c.text);
-    rm.call("voiceCues", JSON.stringify({ sig, items: items.map(({ t, text }) => ({ t, text })) }));
+    // own — свой голос (Piper): его звука для реплики нет — телефон молчит, а не читает другим голосом
+    rm.call("voiceCues", JSON.stringify({ sig, own: v.id.startsWith("piper:"), items: items.map(({ t, text }) => ({ t, text })) }));
     if (v.id.startsWith("piper:")) clips(my, sig, v.id.slice(6), items);
   }
 
@@ -99,13 +100,13 @@ export function createVoice(song, { active = () => true } = {}) {
     const order = [...items.keys()].slice(first).concat([...items.keys()].slice(0, first));
     for (const k of order) {
       if (my !== job) return;
+      // строка не озвучилась (одни знаки, «…») — пропустить её, остальные озвучивать дальше
       try {
         const b = await base64(wav(await synth(items[k].text, id)));
         if (my !== job) return;
         rm.call("voiceClip", sig, k, b);
       } catch (e) {
-        song.status ||= `Голос не загрузился: ${e.message}`;
-        return;
+        if (k === order[0]) song.status ||= `Голос не загрузился: ${e.message}`;
       }
     }
   }
