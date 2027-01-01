@@ -17,6 +17,7 @@
     </div>
     <div class="heads" id="heads"></div>
     <button class="btn" id="settings-btn"><i class="dot" id="upd-dot" hidden></i><svg viewBox="0 0 24 24"><path d="M19 10.3L21.5 10.6L21.5 13.4L19 13.7L18.2 15.7L19.7 17.7L17.7 19.7L15.7 18.2L13.7 19L13.4 21.5L10.6 21.5L10.3 19L8.3 18.2L6.3 19.7L4.3 17.7L5.8 15.7L5 13.7L2.5 13.4L2.5 10.6L5 10.3L5.8 8.3L4.3 6.3L6.3 4.3L8.3 5.8L10.3 5L10.6 2.5L13.4 2.5L13.7 5L15.7 5.8L17.7 4.3L19.7 6.3L18.2 8.3ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6"/></svg></button>
+    <button class="btn" id="overlay" title="Нотка на рабочий стол"><svg viewBox="0 0 24 24"><path d="M11 16.5V4h6v3.5h-6M11 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0M15 20h6"/></svg></button>
   </header>
 
   <div class="state" id="state"></div>
@@ -45,24 +46,27 @@
       <button class="btn big" id="play"><svg viewBox="0 0 24 24"><path id="play-icon" d="M8 5v14l11-7z"/></svg></button>
       <button class="btn" id="fwd10"><svg viewBox="0 0 24 24"><path d="M20 13a8 8 0 1 1-8-8h3.5M13 2.5 15.5 5 13 7.5M9 10.5v5M14 10.5c-1 0-1.6 1.2-1.6 2.75S13 16 14 16s1.6-1.2 1.6-2.75S15 10.5 14 10.5"/></svg></button>
       <button class="btn" id="next"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 6v12l9-6z"/></svg></button>
-      <button class="btn" id="overlay" title="Нотка на рабочий стол"><svg viewBox="0 0 24 24"><path d="M11 16.5V4h6v3.5h-6M11 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0M15 20h6"/></svg></button>
     </div>
   </footer>
 
   <div class="sheet" id="sheet" hidden>
     <div class="sheet-head"><span>Настройки</span><button class="btn" id="sheet-close" data-close><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><button class="fold" id="fold-all"><svg viewBox="0 0 24 24"><path d="M5 8h14l-7 9z"/></svg></button></div>
-    <div class="opt" id="app-row" hidden><span data-i="app">Приложение <b id="app-ver"></b></span><button class="chip upd" id="upd"></button></div>
+    <div class="opt"><span data-i="app">Приложение <b id="app-ver"></b></span><button class="btn small" id="about-btn" data-i="book"></button></div>
+    <div class="opt" id="upd-row" hidden><span data-i="down">Установить</span><button class="btn small" id="howto-btn" data-i="info"></button><button class="chip upd" id="upd"></button></div>
     <div class="opt"><span data-i="share">Поделиться</span><button class="chip" id="share" data-i="send">Отправить</button></div>
+    <div id="get-sec">
+      <div class="sheet-sub"><button class="fold" data-fold="get-players"><svg viewBox="0 0 24 24"><path d="M5 8h14l-7 9z"/></svg></button><span data-i="player">Плеер</span></div>
+      <div class="players sec" id="get-players"></div>
+    </div>
     <div class="sheet-sub"><button class="fold" data-fold="text-sec"><svg viewBox="0 0 24 24"><path d="M5 8h14l-7 9z"/></svg></button><label class="head-check"><input type="checkbox" id="show"><span data-i="text">Текст нотки</span></label></div>
     <div class="sec" id="text-sec">
       <div class="opt"><span data-i="from">Язык оригинала</span><select id="from"></select></div>
-      <div class="opt"><span data-i="tr">Перевод</span><span class="chips"><button class="chip" data-tr="1">Да</button><button class="chip" data-tr="0">Нет</button></span></div>
-      <div class="opt"><span data-i="to">Перевод на</span><select id="to"></select></div>
+      <div class="opt"><span data-i="tr">Перевод</span><select id="to"></select></div>
       <div class="opt"><span data-i="size">Размер</span><span class="step"><button class="btn small" id="size-minus"></button><b id="size"></b><button class="btn small" id="size-plus"></button></span></div>
       <div class="opt by-show"><span data-i="place">Место</span><select id="spot"><option value="near">У нотки</option><option value="top">Вверху</option><option value="middle">В центре</option><option value="bottom">Внизу</option><option value="right">Справа</option><option value="left">Слева</option></select></div>
-      <div class="opt by-show"><span data-i="shade">Подложка</span><span class="chips"><button class="chip" data-shade="1">Тёмная</button><button class="chip" data-shade="0">Нет</button></span></div>
+      <label class="opt check by-show"><span data-i="shade">Подложка</span><input type="checkbox" id="shade"></label>
       <div class="opt"><span data-i="shift">Сдвиг текста</span><span class="step"><button class="btn small" id="shift-minus"></button><b id="shift"></b><button class="btn small" id="shift-plus"></button></span></div>
-      <div class="opt" id="quiet-row" hidden><span data-i="quiet">Предупреждение в шторке</span><button class="chip" id="quiet">Убрать</button></div>
+      <div class="opt" id="quiet-row" hidden><span data-i="bell">Предупреждение в шторке</span><button class="btn small" id="quiet"></button></div>
     </div>
     <div class="sheet-sub"><button class="fold" data-fold="voice-sec"><svg viewBox="0 0 24 24"><path d="M5 8h14l-7 9z"/></svg></button><label class="head-check"><input type="checkbox" id="von"><span data-i="read">Голос перевода</span></label></div>
     <div class="sec" id="voice-sec">
@@ -80,18 +84,53 @@
       <div class="opt" id="pl-row"><span data-i="list">Очередь плеера <b id="pl-have"></b></span><button class="chip" id="pl-get" data-i="down">Скачать</button></div>
       <div class="opt"><span data-i="link">Плейлист по ссылке</span><button class="chip" id="pl-paste" data-i="in">Вставить</button></div>
       <div id="pl-lists"></div>
-      <div class="opt"><span data-i="disk">Место <b id="lib-size"></b></span><span class="lib-where" id="lib-where"></span></div>
-      <div class="opt lib-find"><input type="search" id="lib-q" placeholder="Поиск" enterkeyhint="search"><span class="chips"><button class="chip" data-group="artist">Исполнитель</button><button class="chip" data-group="album">Альбом</button><button class="chip" data-group="list">Плейлист</button></span></div>
+      <div class="opt lib-data"><span data-i="db">Данные <b id="lib-size"></b></span><button class="btn small" id="lib-clear" data-i="trash"></button><span class="lib-where" id="lib-where"></span></div>
+      <div class="opt"><span data-i="group">Группировка</span><select id="lib-group"><option value="title">Композиция</option><option value="artist">Исполнитель</option><option value="album">Альбом</option></select></div>
+      <div class="lib-find"><input type="search" id="lib-q" placeholder="Поиск" enterkeyhint="search"></div>
       <div class="lib-list" id="lib-list"></div>
-      <div class="opt"><span data-i="trash">Вся библиотека</span><button class="chip" id="lib-clear">Удалить</button></div>
-    </div>
-    <div id="get-sec">
-      <div class="sheet-sub"><button class="fold" data-fold="get-players"><svg viewBox="0 0 24 24"><path d="M5 8h14l-7 9z"/></svg></button><span data-i="player">Плеер</span></div>
-      <div class="players sec" id="get-players"></div>
     </div>
   </div>
 
-
+  <!-- описание и установка — на весь экран поверх настроек; крестик — обратно в настройки -->
+  <div class="sheet page" id="about" hidden>
+    <div class="sheet-head"><span>Record Music</span><button class="btn" data-back><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <p>Слова песни, которая играет в YouTube Music, Spotify или другом плеере, — строка за строкой, вовремя, с переводом и голосом перевода. Для машины: крупные кнопки, всё видно на ходу.</p>
+    <h3>Окно с текстом</h3>
+    <p>Вверху — плееры телефона (играющий — цветным кругом), настройки и нотка: нотка убирает окно, слова остаются поверх любого приложения. Ниже — песня и её перевод, слова: касание строки — перемотать на неё. Внизу — время и кнопки: −1 (минусовка этой песни, слова остаются), назад, −10 с, играть, +10 с, дальше.</p>
+    <h3>Нотка</h3>
+    <p>Кружок с ноткой поверх экрана. Касание — играть / пауза, двойное — окно с текстом, удержание — перетащить; к корзине внизу — закрыть приложение. Над ноткой — строка песни и перевод; в начале песни и на паузе — её название.</p>
+    <h3>Текст нотки</h3>
+    <p>Язык песни (обычно определяется сам), язык перевода или «Нет», размер, место на экране, тёмная подложка, сдвиг слов для этой песни, если они спешат или опаздывают.</p>
+    <h3>Голос перевода</h3>
+    <p>Читает перевод строки в паузах песни или сразу, музыка приглушается. Голоса телефона или свои (скачиваются один раз).</p>
+    <h3>Библиотека</h3>
+    <p>Найденные слова и переводы хранятся на телефоне — песня открывается без сети. Плейлист YouTube Music или Spotify — «Поделиться» → Record Music: слова всех песен скачиваются заранее. Касание песни — играет она и дальше по списку. Выгрузить / загрузить — файлом, на другой телефон.</p>
+    <h3>Обновление</h3>
+    <p>Новая версия проверяется при запуске; «Установить» скачивает и ставит её.</p>
+  </div>
+  <div class="sheet page" id="howto" hidden>
+    <div class="sheet-head"><span>Установка</span><button class="btn" data-back><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <h3>Файл</h3>
+    <ol>
+      <li>Откройте <b>github.com/Gregory-GitTools/record-music/releases/latest</b> → Assets → <b>RecordMusic.apk</b>.</li>
+      <li>Откройте скачанный файл. Android спросит разрешение ставить приложения из браузера — разрешите.</li>
+      <li>Дальше обновления — кнопкой «Установить» здесь, в настройках.</li>
+    </ol>
+    <h3>Google Play Защита</h3>
+    <p>Приложение не из Google Play, поэтому Play Защита может предупредить или не дать установить.</p>
+    <ol>
+      <li>В окне предупреждения: «Подробнее» → «Всё равно установить».</li>
+      <li>Если кнопки нет: Google Play → значок профиля справа вверху → «Play Защита» → шестерёнка → выключить «Проверять приложения с помощью Play Защиты».</li>
+      <li>Установите файл и включите проверку обратно.</li>
+    </ol>
+    <h3>После установки</h3>
+    <ol>
+      <li>Android 13 и новее не даёт доступ к уведомлениям приложению не из Google Play: Настройки → Приложения → Record Music → ⋮ справа вверху → «Разрешить доступ к настройкам с ограниченным доступом».</li>
+      <li>«Доступ к музыке» — Record Music в списке «Доступ к уведомлениям»: так видно, что играет.</li>
+      <li>Нотка поверх экрана — «Поверх других приложений» → разрешить.</li>
+      <li>Чтобы убрать предупреждение Android в шторке — «Предупреждение в шторке» в настройках (специальные возможности).</li>
+    </ol>
+  </div>
   <div class="toast" id="toast" hidden></div>
   <script type="module" src="core/app.js"></script>
 </body>

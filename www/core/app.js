@@ -2,6 +2,7 @@
 import * as rm from "./bridge.js";
 import { createSong } from "./song.js";
 import { createPlaylist, progress, lists, saveList, dropList } from "./playlist.js";
+import { createLibQueue, playList } from "./libqueue.js";
 import * as lib from "./library.js";
 import { songOf } from "./lyrics.js";
 import { lineEl, paint } from "./karaoke.js";
@@ -19,6 +20,8 @@ const song = createSong({ canTranslate: () => !rm.call("overlayOn"), onChange: r
 // голос перевода из окна приложения — пока нет текста поверх экрана (есть — реплики даёт он, даже спрятанный)
 // плейлист качает окно приложения, пока нет текста поверх экрана (качает он)
 createPlaylist(song, () => !rm.call("overlayOn"));
+// библиотека по списку — тоже
+const libq = createLibQueue(() => !rm.call("overlayOn"));
 const voice = createVoice(song, { active: () => rm.isApp && !rm.call("overlayOn") });
 let rows = [], drawn = null, lastLine = -1;
 
@@ -111,15 +114,13 @@ function renderSheet() {
   $("spot").value = s.spot;
   // «Специальные возможности» → Record Music: нотка без предупреждения Android
   $("quiet-row").hidden = !rm.isApp;
-  const quiet = !!rm.call("quietOn");
-  $("quiet").textContent = quiet ? "Убрано" : "Убрать";
-  $("quiet").classList.toggle("on", quiet);
-  for (const b of document.querySelectorAll("[data-shade]")) b.classList.toggle("on", String(+s.shade) === b.dataset.shade);
-  for (const b of document.querySelectorAll("[data-tr]")) b.classList.toggle("on", String(+s.tr) === b.dataset.tr);
+  // колокольчик: предупреждение есть — колокольчик, убрано — зачёркнутый
+  $("quiet").replaceChildren(svg(ICONS[rm.call("quietOn") ? "quiet" : "bell"]));
+  $("shade").checked = s.shade;
   $("size").textContent = s.size;
   const sh = song.shift();
   $("shift").textContent = `${sh > 0 ? "+" : ""}${sh.toLocaleString("ru")} с`;
-  $("to").value = s.to;
+  $("to").value = s.tr ? s.to : "";
   const manual = song.key && s.from[song.key];
   $("from").options[0].text = song.from && !manual ? `Сам: ${langName(song.from)}` : "Сам";
   $("from").value = manual || "auto";
@@ -133,6 +134,7 @@ function renderSheet() {
   $("rate").textContent = num(v.rate);
   $("vol").textContent = `${Math.round(v.volume * 100)}%`;
   voiceList();
+  syncPicks();
 }
 
 // ---------- голос перевода ----------
@@ -210,9 +212,10 @@ function perSong(field, value) {
 }
 
 $("from").replaceChildren(new Option("Сам", "auto"), ...FROM.map((c) => new Option(langName(c), c)));
-$("to").replaceChildren(...TO.map((c) => new Option(langName(c), c)));
+// перевод: «Нет» — без перевода, язык — перевод на него
+$("to").replaceChildren(new Option("Нет", ""), ...TO.map((c) => new Option(langName(c), c)));
 $("from").onchange = () => perSong("from", $("from").value === "auto" ? null : $("from").value);
-$("to").onchange = () => rm.setSettings({ to: $("to").value });
+$("to").onchange = () => rm.setSettings($("to").value ? { tr: true, to: $("to").value } : { tr: false });
 $("show").onchange = () => rm.setSettings({ show: $("show").checked });
 // свернуть / развернуть раздел настроек — помнится на этом устройстве
 const folded = (() => { try { return JSON.parse(localStorage.getItem("rm-fold")) || {}; } catch { return {}; } })();
@@ -232,8 +235,7 @@ for (const b of folds) {
 $("fold-all").onclick = () => { const closed = !folds.every((f) => folded[f.dataset.fold]); for (const b of folds) setFold(b, closed); };
 $("quiet").onclick = () => rm.call("openQuiet");
 $("spot").onchange = () => rm.setSettings({ spot: $("spot").value });
-for (const b of document.querySelectorAll("[data-shade]")) b.onclick = () => rm.setSettings({ shade: b.dataset.shade === "1" });
-for (const b of document.querySelectorAll("[data-tr]")) b.onclick = () => rm.setSettings({ tr: b.dataset.tr === "1" });
+$("shade").onchange = () => rm.setSettings({ shade: $("shade").checked });
 $("size-minus").onclick = () => rm.setSettings({ size: Math.max(14, song.set.size - 2) });
 $("size-plus").onclick = () => rm.setSettings({ size: Math.min(48, song.set.size + 2) });
 $("shift-minus").onclick = () => perSong("shift", Math.round((song.shift() - 0.5) * 10) / 10);
@@ -246,6 +248,7 @@ const ICONS = {
   overlay: "M3 4h18v16H3zM11 8h7v5h-7z",
   size: "M10 5h10M15 5v14M3 11h7M6.5 11v8",
   place: "M4 12h16M12 2v6M9 5l3 3 3-3M12 22v-6M9 19l3-3 3 3",
+  bell: "M18 16v-5a6 6 0 0 0-12 0v5l-2 2h16zM10 21h4",
   quiet: "M18 16v-5a6 6 0 0 0-12 0v5l-2 2h16zM10 21h4M3 3l18 18",
   shade: "M12 3 6.6 9.2a7 7 0 1 0 10.8 0z",
   tr: "M3 5h10M8 3v2M11 5c-1 4-3.5 7.5-7 10M6 9c1.5 3 3.5 5 6 6.5M13 21l4-10 4 10M14.5 17.5h5",
@@ -273,13 +276,82 @@ const ICONS = {
   down: "M12 3v12M7.5 10.5 12 15l4.5-4.5M5 20h14",
   trash: "M4 6h16M9 6V4h6v2M6 6l1 14h10l1-14M10 10v6M14 10v6",
   link: "M10 14a4.5 4.5 0 0 0 6.4 0l3.3-3.3a4.5 4.5 0 0 0-6.4-6.4L12 5.6M14 10a4.5 4.5 0 0 0-6.4 0l-3.3 3.3a4.5 4.5 0 0 0 6.4 6.4l1.3-1.3",
-  disk: "M4 5h16v14H4zM4 14h16M16 16.5h.01",
+  db: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3v12c0 1.7-3.6 3-8 3s-8-1.3-8-3zM4 6c0 1.7 3.6 3 8 3s8-1.3 8-3M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
+  group: "M4 4h6v6H4zM14 5h6M14 9h4M4 14h6v6H4zM14 15h6M14 19h4",
+  book: "M12 6.5C10 5 7 4.5 3.5 5v14c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5v14",
+  info: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 11v6M12 7.5v.5",
+  chev: "M7 10l5 5 5-5",
   again: "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",
 };
 const svg = (d) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.innerHTML = `<path d="${d}"/>`; return s; };
 for (const el of document.querySelectorAll("[data-i]")) el.prepend(svg(ICONS[el.dataset.i]));
 // − и + у чисел — линиями, как все значки
 for (const b of document.querySelectorAll(".step .btn")) b.append(svg(ICONS[b.id.endsWith("-minus") ? "minus" : "plus"]));
+
+// −/+ : удержание — повторяет, свайп по числу — вправо больше, влево меньше (правило «Стиль кнопок»)
+for (const st of document.querySelectorAll(".step")) {
+  const [minusB, plusB] = st.querySelectorAll(".btn"), num = st.querySelector("b");
+  for (const b of [minusB, plusB]) {
+    let wait = 0, again = 0, held = false;
+    const stop = () => { clearTimeout(wait); clearInterval(again); };
+    b.addEventListener("pointerdown", () => { held = false; stop(); wait = setTimeout(() => { held = true; again = setInterval(() => b.onclick?.(), 110); }, 450); });
+    for (const e of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(e, stop);
+    // после удержания отпустили — лишнего шага нет
+    b.addEventListener("click", (e) => { if (held) { held = false; e.stopImmediatePropagation(); } }, true);
+  }
+  let x0 = null;
+  num.addEventListener("pointerdown", (e) => { x0 = e.clientX; try { num.setPointerCapture(e.pointerId); } catch { /* палец уже отпущен */ } });
+  num.addEventListener("pointermove", (e) => {
+    if (x0 === null) return;
+    for (let d = e.clientX - x0; Math.abs(d) >= 24; d = e.clientX - x0) {
+      x0 += Math.sign(d) * 24; // шаг — на каждые 24 px
+      (d > 0 ? plusB : minusB).onclick?.();
+    }
+  });
+  for (const e of ["pointerup", "pointercancel"]) num.addEventListener(e, () => { x0 = null; });
+}
+
+// списки: свои, цветом меню, все одной ширины — до левого края «−»; выбранное — белым (правило «Стиль кнопок»)
+const picks = [];
+for (const sel of document.querySelectorAll(".opt select")) {
+  const b = document.createElement("button");
+  b.className = "pick";
+  b.append(document.createElement("span"), svg(ICONS.chev));
+  sel.after(b);
+  sel.hidden = true;
+  b.onclick = (e) => { e.stopPropagation(); openPick(sel, b); };
+  picks.push([sel, b]);
+}
+function syncPicks() { for (const [sel, b] of picks) b.firstChild.textContent = sel.selectedOptions[0]?.text || ""; }
+function openPick(sel, b) {
+  const was = $("pick-menu");
+  was?.remove();
+  if (was?.dataset.for === sel.id) return;
+  const m = document.createElement("div");
+  m.id = "pick-menu";
+  m.className = "pick-menu";
+  m.dataset.for = sel.id;
+  for (const el of sel.children) {
+    const group = el.tagName === "OPTGROUP";
+    if (group) m.append(Object.assign(document.createElement("div"), { className: "pick-group", textContent: el.label }));
+    for (const o of group ? [...el.children] : [el]) {
+      const it = document.createElement("button");
+      it.className = "pick-item" + (o.value === sel.value ? " on" : "");
+      it.textContent = o.text;
+      it.onclick = (e) => { e.stopPropagation(); m.remove(); sel.value = o.value; syncPicks(); sel.dispatchEvent(new Event("change")); };
+      m.append(it);
+    }
+  }
+  document.body.append(m);
+  // под кнопкой, а не хватает места внизу — над ней; ширина — как у кнопки
+  const r = b.getBoundingClientRect(), h = Math.min(m.scrollHeight, innerHeight * 0.6);
+  const top = r.bottom + h + 8 < innerHeight ? r.bottom + 2 : Math.max(8, r.top - h - 2);
+  Object.assign(m.style, { left: r.left + "px", width: r.width + "px", maxHeight: h + "px", top: top + "px" });
+  m.querySelector(".on")?.scrollIntoView({ block: "center" });
+}
+function closePick() { $("pick-menu")?.remove(); }
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".pick-menu, .pick")) closePick(); });
+$("sheet").addEventListener("scroll", closePick);
 
 // ---------- библиотека: песни на телефоне (library.js) — сколько, плейлист, выгрузить / загрузить, удалить ----------
 async function renderLib() {
@@ -313,13 +385,15 @@ async function renderLib() {
   // место и объём: Cache Storage приложения (library.js), объём — сколько занимают записи
   const bytes = all.reduce((n, s) => n + JSON.stringify(s).length * 2, 0);
   $("lib-size").textContent = bytes < 1048576 ? `${Math.max(1, Math.round(bytes / 1024))} КБ` : `${(bytes / 1048576).toFixed(1).replace(".", ",")} МБ`;
-  $("lib-where").textContent = rm.isApp ? "Телефон: /data/data/io.github.gregorygittools.recordmusic/app_webview/Default/Service Worker/CacheStorage" : "Браузер: Cache Storage";
+  $("lib-where").textContent = rm.isApp ? "/data/data/io.github.gregorygittools.recordmusic/app_webview/Default/Service Worker/CacheStorage" : "Браузер: Cache Storage";
   libAll = all;
   drawLib();
 }
 
 // список библиотеки: поиск по любому признаку (песня, исполнитель, альбом, плейлист, слова) и группы
 let libAll = [], libGroup = localStorage.getItem("rm-lib-group") || "artist";
+if (!["title", "artist", "album"].includes(libGroup)) libGroup = "artist";
+$("lib-group").value = libGroup;
 const titleOf = (s) => s.title || s.found.song?.title || "";
 const artistOf = (s) => s.artist || s.found.song?.artist || "";
 function drawLib() {
@@ -328,52 +402,53 @@ function drawLib() {
   const q = $("lib-q").value.trim().toLowerCase();
   const words = (s) => (s.found.lines ? s.found.lines.map((l) => l.text).join(" ") : s.found.plain || "");
   const shown = libAll.filter((s) => !q || [titleOf(s), artistOf(s), s.found.song?.album, ...(inLists[s.key] || []), words(s)].join(" ").toLowerCase().includes(q));
-  for (const c of document.querySelectorAll("[data-group]")) c.classList.toggle("on", c.dataset.group === libGroup);
-  // группа → песни; песня из двух плейлистов — в обоих
+  // группа → песни; «Композиция» — без групп, по названию
   const groups = new Map();
-  for (const s of shown) {
-    const names = libGroup === "artist" ? [artistOf(s) || "Исполнитель не известен"]
-      : libGroup === "album" ? [s.found.song?.album || "Альбом не известен"]
-      : inLists[s.key] || ["Не в плейлисте"];
-    for (const g of names) (groups.get(g) || groups.set(g, []).get(g)).push(s);
+  const sorted = libGroup === "title" ? [...shown].sort((a, b) => titleOf(a).localeCompare(titleOf(b))) : shown;
+  for (const s of sorted) {
+    const g = libGroup === "artist" ? artistOf(s) || "Исполнитель не известен" : libGroup === "album" ? s.found.song?.album || "Альбом не известен" : "";
+    (groups.get(g) || groups.set(g, []).get(g)).push(s);
   }
-  const out = [];
+  const out = [], order = [];
   for (const g of [...groups.keys()].sort((a, b) => a.localeCompare(b))) {
-    const h = document.createElement("div");
-    h.className = "lib-group";
-    h.textContent = g;
-    h.append(Object.assign(document.createElement("i"), { textContent: ` · ${groups.get(g).length}` }));
-    out.push(h);
-    for (const s of groups.get(g)) out.push(libRow(s));
+    if (g) {
+      // заголовок группы: количество — в столбике значка перевода, левее урны
+      const h = document.createElement("div");
+      h.className = "lib-group";
+      h.append(Object.assign(document.createElement("span"), { textContent: g }), Object.assign(document.createElement("i"), { textContent: groups.get(g).length }));
+      out.push(h);
+    }
+    for (const s of groups.get(g)) { order.push(s); out.push(libRow(s, order)); }
   }
   $("lib-list").replaceChildren(...out);
 }
-function libRow(s) {
+// песня — две строки: «Композиция - Альбом», ниже исполнитель; справа значок перевода и урна.
+// Касание — играет она и дальше по списку (libqueue.js)
+function libRow(s, order) {
   const row = document.createElement("div");
   row.className = "lib-row";
   const name = document.createElement("span");
-  const marks = [s.own && "своя", Object.keys(s.tr || {}).length && "перевод"].filter(Boolean).join(", ");
-  name.textContent = libGroup === "artist" ? titleOf(s) : [titleOf(s), artistOf(s)].filter(Boolean).join(" — ");
-  if (marks) name.append(Object.assign(document.createElement("i"), { textContent: ` · ${marks}` }));
-  // двойное касание — найти и включить в играющем плеере
-  let tap = 0;
+  const l1 = Object.assign(document.createElement("b"), { textContent: [titleOf(s), s.found.song?.album].filter(Boolean).join(" - ") });
+  const l2 = Object.assign(document.createElement("i"), { textContent: [artistOf(s), s.own && "своя"].filter(Boolean).join(" · ") });
+  name.append(l1, l2);
   name.onclick = () => {
-    if (Date.now() - tap > 400) { tap = Date.now(); return; }
-    tap = 0;
     if (!rm.isApp) return toast("Включить — в приложении на телефоне");
-    rm.call("search", `${titleOf(s)} ${artistOf(s)}`.trim());
+    playList(order.slice(order.indexOf(s)).map((x) => ({ title: titleOf(x), artist: artistOf(x) })));
     toast(`Включаю «${titleOf(s)}»`);
   };
+  const tr = document.createElement("span");
+  tr.className = "lib-tr";
+  if (Object.keys(s.tr || {}).length) tr.append(svg(ICONS.tr));
   const del = document.createElement("button");
   del.className = "btn small";
   del.append(svg(ICONS.trash));
   // удалённая строка оставляет место до закрытия настроек — кнопки ниже не прыгают под палец
   del.onclick = async () => { $("lib-list").style.minHeight = $("lib-list").offsetHeight + "px"; await lib.remove(s.key); rm.tell({ what: "library" }); };
-  row.append(name, del);
+  row.append(name, tr, del);
   return row;
 }
 $("lib-q").oninput = () => { $("lib-list").style.minHeight = ""; drawLib(); };
-for (const c of document.querySelectorAll("[data-group]")) c.onclick = () => { libGroup = c.dataset.group; localStorage.setItem("rm-lib-group", libGroup); drawLib(); };
+$("lib-group").onchange = () => { libGroup = $("lib-group").value; localStorage.setItem("rm-lib-group", libGroup); $("lib-list").style.minHeight = ""; drawLib(); };
 const libDone = () => { rm.tell({ what: "library" }); };
 $("lib-out").onclick = async () => {
   if (!rm.isApp) return toast("Файл — в приложении на телефоне");
@@ -398,11 +473,17 @@ function onLink(m) {
 rm.on("link", onLink);
 window.rmLinkReady = true;
 try { const p = rm.call("takeLink"); if (p) onLink(JSON.parse(p)); } catch { /* браузер */ }
-// удалить всё — вторым нажатием
+// удалить всю библиотеку — вторым нажатием на урну в строке «Данные»
 let clearArm = 0;
 $("lib-clear").onclick = async () => {
-  if (Date.now() > clearArm) { clearArm = Date.now() + 4000; $("lib-clear").textContent = "Точно?"; setTimeout(() => { $("lib-clear").textContent = "Удалить"; }, 4000); return; }
-  clearArm = 0; $("lib-clear").textContent = "Удалить";
+  if (Date.now() > clearArm) {
+    clearArm = Date.now() + 4000;
+    $("lib-clear").classList.add("on");
+    toast("Ещё раз — удалить всю библиотеку");
+    setTimeout(() => $("lib-clear").classList.remove("on"), 4000);
+    return;
+  }
+  clearArm = 0; $("lib-clear").classList.remove("on");
   await lib.clear(); libDone();
 };
 rm.on("file", async (f) => {
@@ -469,11 +550,11 @@ function renderPlayers() {
 // ---------- обновление приложения (Updater.java: выпуски на GitHub) ----------
 function renderUpdate(u) {
   if (!u?.now) return;
-  $("app-row").hidden = false;
+  $("upd-row").hidden = false;
   $("app-ver").textContent = u.now;
   const pct = u.size ? Math.round((u.got / u.size) * 100) : 0;
   $("upd").textContent = {
-    new: `Обновить до ${u.ver}`, load: `Скачиваю ${pct}%`, install: "Устанавливаю…", error: u.error || "Ошибка",
+    new: `Установить ${u.ver}`, load: `Скачиваю ${pct}%`, install: "Устанавливаю…", error: u.error || "Ошибка",
   }[u.state] || (u.checked ? "Последняя" : "Проверить");
   $("upd").classList.toggle("new", u.state === "new");
   $("upd").disabled = u.state === "load" || u.state === "install";
@@ -486,7 +567,8 @@ try { renderUpdate(JSON.parse(rm.call("update") || "null")); } catch { /* бра
 // ---------- кнопки ----------
 // меню — на весь экран, одно за раз
 function closeSheets() {
-  $("sheet").hidden = true;
+  closePick();
+  for (const el of document.querySelectorAll(".sheet")) el.hidden = true;
   $("settings-btn").classList.remove("on");
 }
 function openSheet(id, btn) {
@@ -498,8 +580,13 @@ function openSheet(id, btn) {
 }
 $("settings-btn").onclick = () => { openSheet("sheet", "settings-btn"); $("lib-list").style.minHeight = ""; if (!$("sheet").hidden) renderLib(); };
 for (const b of document.querySelectorAll("[data-close]")) b.onclick = closeSheets;
+// описание и установка — поверх настроек; крестик — обратно в настройки
+const page = (id) => { closePick(); $(id).hidden = false; };
+$("about-btn").onclick = () => page("about");
+$("howto-btn").onclick = () => page("howto");
+for (const b of document.querySelectorAll("[data-back]")) b.onclick = () => { b.closest(".page").hidden = true; };
 $("play").onclick = () => rm.control("toggle");
-$("next").onclick = () => rm.control("next");
+$("next").onclick = () => libq.next() || rm.control("next"); // играет библиотека — следующая песня списка
 $("prev").onclick = () => rm.control("prev");
 // −10 / +10 секунд — только здесь, в окне с текстом
 const jump = (s) => { const st = song.st || {}; rm.control("seek", Math.max(0, Math.min(rm.position(st) + s * 1000, st.duration || Infinity))); };

@@ -50,7 +50,7 @@ final class Hub {
         @Override public void onPlaybackStateChanged(PlaybackState s) {
             push();
             // этот плеер встал — может, играет уже другой (или тот же плеер завёл новую сессию)
-            if (s == null || s.getState() != PlaybackState.STATE_PLAYING) recheck();
+            if (s == null || s.getState() != PlaybackState.STATE_PLAYING) recheck(); else remember(ctrl);
         }
         @Override public void onMetadataChanged(MediaMetadata m) { push(); }
         @Override public void onQueueChanged(List<android.media.session.MediaSession.QueueItem> q) { broadcast("queue", "0"); }
@@ -123,18 +123,30 @@ final class Hub {
 
     private void pick(List<MediaController> list) { pick(list, true); }
 
-    // играющий YouTube Music → любой играющий → YouTube Music → первый. same — разослать и без смены плеера
+    // последний игравший плеер помнится и после перезапуска
+    private void remember(MediaController c) {
+        PlaybackState p = c == null ? null : c.getPlaybackState();
+        if (p == null || p.getState() != PlaybackState.STATE_PLAYING) return;
+        String pkg = c.getPackageName();
+        if (!pkg.equals(prefs.getString("last-player", ""))) prefs.edit().putString("last-player", pkg).apply();
+    }
+
+    // играющий → последний игравший (пауза в n7player не отдаёт связь YouTube Music) → YouTube Music → первый.
+    // same — разослать и без смены плеера
     private void pick(List<MediaController> list, boolean same) {
         MediaController best = null;
+        String last = prefs.getString("last-player", YTM);
         if (list != null) {
             int bestRank = -1;
             for (MediaController c : list) {
                 PlaybackState p = c.getPlaybackState();
                 boolean playing = p != null && p.getState() == PlaybackState.STATE_PLAYING;
-                int rank = (playing ? 2 : 0) + (YTM.equals(c.getPackageName()) ? 1 : 0);
+                String pkg = c.getPackageName();
+                int rank = (playing ? 4 : 0) + (pkg.equals(last) ? 2 : 0) + (YTM.equals(pkg) ? 1 : 0);
                 if (rank > bestRank) { bestRank = rank; best = c; }
             }
         }
+        remember(best);
         MediaController was = ctrl;
         if (was != null && best != null && was.getSessionToken().equals(best.getSessionToken())) { if (same) push(); return; }
         if (was == null && best == null) { if (same) push(); return; }
@@ -355,7 +367,7 @@ final class Hub {
         String pkg = which != null && which.contains(".") ? which : YTM; // незнакомый плеер — по пакету
         for (String[] x : PLAYERS) if (x[0].equals(which)) pkg = x[1];
         Intent i = ctx.getPackageManager().getLaunchIntentForPackage(pkg);
-        if (i != null) closeOthers(pkg);
+        if (i != null) { closeOthers(pkg); prefs.edit().putString("last-player", pkg).apply(); }
         start(i, new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + pkg)),
                 new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + pkg)));
     }

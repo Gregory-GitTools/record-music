@@ -1,0 +1,5 @@
+<!-- нотка на кружке — та же, что кнопка-нотка в окне с текстом: линиями цвета значков (btn) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FFA6A6B2" android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M11,16.5V4h6v3.5h-6M11,16.5a2.5,2.5 0,1 1,-5 0a2.5,2.5 0,0 1,5 0M15,20h6" />
+</vector>

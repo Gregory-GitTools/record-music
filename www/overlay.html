@@ -39,6 +39,7 @@
     import { lineEl, paint } from "./core/karaoke.js";
     import { createVoice } from "./core/voice.js";
     import { createPlaylist } from "./core/playlist.js";
+    import { createLibQueue } from "./core/libqueue.js";
     import * as rm from "./core/bridge.js";
 
     const box = document.getElementById("box"), cur = document.getElementById("cur");
@@ -91,6 +92,7 @@
     const song = createSong({ onChange: () => { shown = -2; look(); voice?.update(); } });
     voice = createVoice(song);
     createPlaylist(song, () => true);
+    createLibQueue(() => true); // библиотека по списку — ведёт нотка, пока она есть
     rm.on("tell", (m) => { if (m?.what === "library") song.refind(); });
 
     function look() {

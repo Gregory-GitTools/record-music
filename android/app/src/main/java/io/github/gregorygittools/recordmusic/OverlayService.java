@@ -191,7 +191,7 @@ public class OverlayService extends Service {
         DisplayMetrics dm = getResources().getDisplayMetrics();
         int size = Math.round(48 * dm.density);
         bubble = new ImageView(this);
-        bubble.setImageResource(R.drawable.ic_note);
+        bubble.setImageResource(R.drawable.ic_note_line);
         int pad = Math.round(10 * dm.density);
         bubble.setPadding(pad, pad, pad, pad);
         bubble.setContentDescription("Играть");
@@ -411,23 +411,10 @@ public class OverlayService extends Service {
         getSystemService(NotificationManager.class).notify(1, notification());
     }
 
-    // на нотке — значок плеера, с которым связь (нет плеера — нотка); кружок светится, пока музыка играет
+    // на нотке — нотка (без цветного значка плеера: ночью не слепит); кружок светится, пока музыка играет
     // (правило Atlas: включённое — заливка --active, выключенное — нет)
-    private String bubblePkg = "";
-
     private void paintBubble() {
         if (bubble == null) return;
-        String pkg = hub.playerPkg();
-        if (!pkg.equals(bubblePkg)) {
-            bubblePkg = pkg;
-            DisplayMetrics dm = getResources().getDisplayMetrics();
-            android.graphics.drawable.Drawable icon = null;
-            try { if (!pkg.isEmpty()) icon = getPackageManager().getApplicationIcon(pkg); }
-            catch (android.content.pm.PackageManager.NameNotFoundException ignored) { }
-            int pad = Math.round((icon != null ? 4 : 10) * dm.density);
-            bubble.setPadding(pad, pad, pad, pad);
-            if (icon != null) bubble.setImageDrawable(icon); else bubble.setImageResource(R.drawable.ic_note);
-        }
         boolean on = hub.now()[1] == 1;
         if (on == lit && bubble.getBackground() != null) return;
         lit = on;
