@@ -34,6 +34,7 @@ function toast(text) {
   toastTimer = setTimeout(() => { $("toast").hidden = true; }, 3500);
 }
 
+const PLAYER_TINT = { "com.google.android.apps.youtube.music": "#5c1f22", "com.spotify.music": "#1d4d30", demo: "#5c1f22" };
 function render() {
   const st = song.st || {};
   const s = song.set;
@@ -46,6 +47,8 @@ function render() {
   $("artist").textContent = s.pin ? `${src.artist || ""} · −1: ${st.title || "…"}` : st.artist || "";
   $("state").textContent = song.status;
   $("play-icon").setAttribute("d", st.playing ? "M8 5v14M16 5v14" : "M8 5v14l11-7z");
+  // название песни — подложка цветом играющего плеера, приглушённым (ночью не слепит); другой плеер — --active
+  $("now").style.background = st.title ? PLAYER_TINT[st.app] || "var(--active)" : "";
   $("minus").classList.toggle("on", !!s.pin);
   document.documentElement.style.setProperty("--size", s.size + "px");
   $("lyrics").classList.toggle("no-tr", !s.tr);

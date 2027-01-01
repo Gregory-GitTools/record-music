@@ -51,7 +51,8 @@ button, select { font: inherit; color: inherit; }
 .btn.minus { font-size: 16px; font-weight: 600; }
 
 .top { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--gap); padding: var(--gap) var(--gap) 0; }
-.top > .now { order: 2; flex: 1 1 100%; min-width: 0; padding: 6px 16px; border-radius: var(--radius); background: var(--panel-hover); } /* цветом нажатой «играть», без рамки */
+/* название песни — во всю ширину окна, без рамки и полей по бокам; подложка — цветом играющего плеера (app.js) */
+.top > .now { order: 2; flex: 1 1 100%; min-width: 0; margin: 0 calc(-1 * var(--gap)); padding: 6px calc(var(--gap) + 10px); background: var(--panel-hover); }
 .now-title { font-size: 24px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .title-tr { font-weight: 400; color: var(--muted); }
 .title-tr:not(:empty)::before { content: " · "; }
