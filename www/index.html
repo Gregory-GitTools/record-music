@@ -15,8 +15,8 @@
       <div class="now-title"><span id="title"></span><span class="title-tr" id="title-tr"></span></div>
       <div class="now-artist" id="artist"></div>
     </div>
-    <button class="btn" id="player-btn" title="Плеер"><img id="player-img" alt="" hidden><svg id="player-svg" viewBox="0 0 24 24"><path d="M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2m-2 5h-3v5.5a2.5 2.5 0 1 1-1-2V5h4zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4z"/></svg></button>
-    <button class="btn" id="settings-btn" title="Настройки"><i class="dot" id="upd-dot" hidden></i><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.46.46 0 0 0-.12-.61zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2"/></svg></button>
+    <button class="btn" id="player-btn"><img id="player-img" alt="" hidden><svg id="player-svg" viewBox="0 0 24 24"><path d="M9 3h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M3 7v12a2 2 0 0 0 2 2h12M15 6v6.5M15 6h2.5M15 12.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0"/></svg></button>
+    <button class="btn" id="settings-btn"><i class="dot" id="upd-dot" hidden></i><svg viewBox="0 0 24 24"><path d="M19 10.3L21.5 10.6L21.5 13.4L19 13.7L18.2 15.7L19.7 17.7L17.7 19.7L15.7 18.2L13.7 19L13.4 21.5L10.6 21.5L10.3 19L8.3 18.2L6.3 19.7L4.3 17.7L5.8 15.7L5 13.7L2.5 13.4L2.5 10.6L5 10.3L5.8 8.3L4.3 6.3L6.3 4.3L8.3 5.8L10.3 5L10.6 2.5L13.4 2.5L13.7 5L15.7 5.8L17.7 4.3L19.7 6.3L18.2 8.3ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6"/></svg></button>
   </header>
 
   <div class="state" id="state"></div>
@@ -40,48 +40,48 @@
     </div>
     <div class="controls">
       <button class="btn minus" id="minus" title="Минусовка этой песни">−1</button>
-      <button class="btn" id="prev" title="Предыдущая"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
-      <button class="btn" id="back10" title="Назад на 10 секунд"><svg viewBox="0 0 24 24"><path d="M11.99 5V1l-5 5 5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6h-2c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8m-1.1 11h-.85v-3.26l-1.01.31v-.69l1.77-.63h.09zm4.28-1.76c0 .32-.03.6-.1.82s-.17.42-.29.57-.28.26-.45.33-.37.1-.59.1-.41-.03-.59-.1-.33-.18-.46-.33-.23-.34-.3-.57-.11-.5-.11-.82v-.74c0-.32.03-.6.1-.82s.17-.42.29-.57.28-.26.45-.33.37-.1.59-.1.41.03.59.1.33.18.46.33.23.34.3.57.11.5.11.82zm-.85-.86c0-.19-.01-.35-.04-.48s-.07-.23-.12-.31-.11-.14-.19-.17-.16-.05-.25-.05-.18.02-.25.05-.14.09-.19.17-.09.18-.12.31-.04.29-.04.48v.97c0 .19.01.35.04.48s.07.24.12.32.11.14.19.17.16.05.25.05.18-.02.25-.05.14-.09.19-.17.09-.19.11-.32.04-.29.04-.48z"/></svg></button>
-      <button class="btn big" id="play" title="Играть / пауза"><svg viewBox="0 0 24 24"><path id="play-icon" d="M8 5v14l11-7z"/></svg></button>
-      <button class="btn" id="fwd10" title="Вперёд на 10 секунд"><svg viewBox="0 0 24 24"><path d="M18 13c0 3.31-2.69 6-6 6s-6-2.69-6-6 2.69-6 6-6v4l5-5-5-5v4c-4.42 0-8 3.58-8 8s3.58 8 8 8 8-3.58 8-8zM10.89 16h-.85v-3.26l-1.01.31v-.69l1.77-.63h.09zm4.28-1.76c0 .32-.03.6-.1.82s-.17.42-.29.57-.28.26-.45.33-.37.1-.59.1-.41-.03-.59-.1-.33-.18-.46-.33-.23-.34-.3-.57-.11-.5-.11-.82v-.74c0-.32.03-.6.1-.82s.17-.42.29-.57.28-.26.45-.33.37-.1.59-.1.41.03.59.1.33.18.46.33.23.34.3.57.11.5.11.82zm-.85-.86c0-.19-.01-.35-.04-.48s-.07-.23-.12-.31-.11-.14-.19-.17-.16-.05-.25-.05-.18.02-.25.05-.14.09-.19.17-.09.18-.12.31-.04.29-.04.48v.97c0 .19.01.35.04.48s.07.24.12.32.11.14.19.17.16.05.25.05.18-.02.25-.05.14-.09.19-.17.09-.19.11-.32.04-.29.04-.48z"/></svg></button>
-      <button class="btn" id="next" title="Следующая"><svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6zM16 6v12h2V6z"/></svg></button>
-      <button class="btn" id="overlay" title="Нотка на рабочий стол"><svg viewBox="0 0 24 24"><path d="M10 3v10.55A4 4 0 1 0 12 17V7h5V3z"/><path d="M14 19h7v2h-7z"/></svg></button>
+      <button class="btn" id="prev"><svg viewBox="0 0 24 24"><path d="M6 5v14M18 6v12l-9-6z"/></svg></button>
+      <button class="btn" id="back10"><svg viewBox="0 0 24 24"><path d="M4 13a8 8 0 1 0 8-8H8.5M11 2.5 8.5 5 11 7.5M9 10.5v5M14 10.5c-1 0-1.6 1.2-1.6 2.75S13 16 14 16s1.6-1.2 1.6-2.75S15 10.5 14 10.5"/></svg></button>
+      <button class="btn big" id="play"><svg viewBox="0 0 24 24"><path id="play-icon" d="M8 5v14l11-7z"/></svg></button>
+      <button class="btn" id="fwd10"><svg viewBox="0 0 24 24"><path d="M20 13a8 8 0 1 1-8-8h3.5M13 2.5 15.5 5 13 7.5M9 10.5v5M14 10.5c-1 0-1.6 1.2-1.6 2.75S13 16 14 16s1.6-1.2 1.6-2.75S15 10.5 14 10.5"/></svg></button>
+      <button class="btn" id="next"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 6v12l9-6z"/></svg></button>
+      <button class="btn" id="overlay" title="Нотка на рабочий стол"><svg viewBox="0 0 24 24"><path d="M11 16.5V4h6v3.5h-6M11 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0M15 20h6"/></svg></button>
     </div>
   </footer>
 
   <div class="sheet" id="sheet" hidden>
-    <div class="sheet-head"><span>Настройки</span><button class="btn" id="sheet-close" data-close title="Закрыть"><svg viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button></div>
+    <div class="sheet-head"><span>Настройки</span><button class="btn" id="sheet-close" data-close><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div class="opt" id="app-row" hidden><span data-i="app">Приложение <b id="app-ver"></b></span><button class="chip upd" id="upd"></button></div>
     <div class="opt"><span data-i="share">Поделиться</span><button class="chip" id="share" data-i="send">Отправить</button></div>
-    <div class="sheet-sub"><label class="head-check"><input type="checkbox" id="show"><span data-i="text">Текст нотки</span></label><button class="btn small fold" data-fold="text-sec" title="Свернуть / развернуть"><svg viewBox="0 0 24 24"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg></button></div>
+    <div class="sheet-sub"><button class="fold" data-fold="text-sec"><svg viewBox="0 0 24 24"><path d="M5 8h14l-7 9z"/></svg></button><label class="head-check"><input type="checkbox" id="show"><span data-i="text">Текст нотки</span></label></div>
     <div class="sec" id="text-sec">
       <div class="opt"><span data-i="from">Язык оригинала</span><select id="from"></select></div>
       <div class="opt"><span data-i="tr">Перевод</span><span class="chips"><button class="chip" data-tr="1">Да</button><button class="chip" data-tr="0">Нет</button></span></div>
       <div class="opt"><span data-i="to">Перевод на</span><select id="to"></select></div>
-      <div class="opt"><span data-i="size">Размер</span><span class="step"><button class="btn small" id="size-minus">−</button><b id="size"></b><button class="btn small" id="size-plus">+</button></span></div>
+      <div class="opt"><span data-i="size">Размер</span><span class="step"><button class="btn small" id="size-minus"></button><b id="size"></b><button class="btn small" id="size-plus"></button></span></div>
       <div class="opt by-show"><span data-i="place">Место</span><select id="spot"><option value="near">У нотки</option><option value="top">Вверху</option><option value="middle">В центре</option><option value="bottom">Внизу</option><option value="right">Справа</option><option value="left">Слева</option></select></div>
       <div class="opt by-show"><span data-i="shade">Подложка</span><span class="chips"><button class="chip" data-shade="1">Тёмная</button><button class="chip" data-shade="0">Нет</button></span></div>
-      <div class="opt"><span data-i="shift">Сдвиг текста</span><span class="step"><button class="btn small" id="shift-minus">−</button><b id="shift"></b><button class="btn small" id="shift-plus">+</button></span></div>
+      <div class="opt"><span data-i="shift">Сдвиг текста</span><span class="step"><button class="btn small" id="shift-minus"></button><b id="shift"></b><button class="btn small" id="shift-plus"></button></span></div>
       <div class="opt" id="quiet-row" hidden><span data-i="quiet">Предупреждение в шторке</span><button class="chip" id="quiet">Убрать</button></div>
     </div>
-    <div class="sheet-sub"><label class="head-check"><input type="checkbox" id="von"><span data-i="read">Голос перевода</span></label><button class="btn small fold" data-fold="voice-sec" title="Свернуть / развернуть"><svg viewBox="0 0 24 24"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg></button></div>
+    <div class="sheet-sub"><button class="fold" data-fold="voice-sec"><svg viewBox="0 0 24 24"><path d="M5 8h14l-7 9z"/></svg></button><label class="head-check"><input type="checkbox" id="von"><span data-i="read">Голос перевода</span></label></div>
     <div class="sec" id="voice-sec">
       <div class="opt"><span data-i="voice">Голос</span><select id="voice"></select></div>
-      <div class="opt"><span data-i="pitch">Тембр</span><span class="step"><button class="btn small" id="pitch-minus">−</button><b id="pitch"></b><button class="btn small" id="pitch-plus">+</button></span></div>
-      <div class="opt"><span data-i="rate">Скорость</span><span class="step"><button class="btn small" id="rate-minus">−</button><b id="rate"></b><button class="btn small" id="rate-plus">+</button></span></div>
-      <div class="opt"><span data-i="vol">Громкость</span><span class="step"><button class="btn small" id="vol-minus">−</button><b id="vol"></b><button class="btn small" id="vol-plus">+</button></span></div>
+      <div class="opt"><span data-i="pitch">Тембр</span><span class="step"><button class="btn small" id="pitch-minus"></button><b id="pitch"></b><button class="btn small" id="pitch-plus"></button></span></div>
+      <div class="opt"><span data-i="rate">Скорость</span><span class="step"><button class="btn small" id="rate-minus"></button><b id="rate"></b><button class="btn small" id="rate-plus"></button></span></div>
+      <div class="opt"><span data-i="vol">Громкость</span><span class="step"><button class="btn small" id="vol-minus"></button><b id="vol"></b><button class="btn small" id="vol-plus"></button></span></div>
       <label class="opt check"><span data-i="dim">Приглушить под переводом</span><input type="checkbox" id="dim"></label>
       <div class="opt"><span data-i="when">Когда</span><span class="chips"><button class="chip" data-when="pause">В паузы</button><button class="chip" data-when="start">Сразу</button></span></div>
       <div class="opt"><span id="voice-state"></span><button class="chip" id="sample" data-i="sample">Проба</button></div>
     </div>
-    <div id="get-sec" hidden>
-      <div class="sheet-sub"><span data-i="get">Установить плеер</span><button class="btn small fold" data-fold="get-players" title="Свернуть / развернуть"><svg viewBox="0 0 24 24"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg></button></div>
+    <div id="get-sec">
+      <div class="sheet-sub"><button class="fold" data-fold="get-players"><svg viewBox="0 0 24 24"><path d="M5 8h14l-7 9z"/></svg></button><span data-i="player">Плеер</span></div>
       <div class="players sec" id="get-players"></div>
     </div>
   </div>
 
   <div class="sheet" id="player-sheet" hidden>
-    <div class="sheet-head"><span>Плеер</span><button class="btn" data-close title="Закрыть"><svg viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button></div>
+    <div class="sheet-head"><span>Плеер</span><button class="btn" data-close><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div class="players" id="sheet-players"></div>
   </div>
 

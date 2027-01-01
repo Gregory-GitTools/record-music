@@ -268,7 +268,7 @@ final class Hub {
     };
 
     /**
-     * −1: включить минусовку сразу в том плеере, что играет (незнакомый плеер — YouTube Music).
+     * −1: включить минусовку сразу в том плеере, что играет (незнакомый — сам, если умеет играть по запросу, иначе YouTube Music).
      * Плеер умеет «играть по запросу» — сам находит и играет; иначе — то же через Android
      * (как голосовой помощник: «включи … в YouTube Music»); последнее — поиск на его сайте
      */
@@ -277,7 +277,7 @@ final class Hub {
         String[] p = PLAYERS[0];
         if (c != null) for (String[] x : PLAYERS) if (x[1].equals(c.getPackageName())) p = x;
         PlaybackState st = c == null ? null : c.getPlaybackState();
-        if (st != null && p[1].equals(c.getPackageName()) && (st.getActions() & PlaybackState.ACTION_PLAY_FROM_SEARCH) != 0) {
+        if (st != null && (p[1].equals(c.getPackageName()) || p == PLAYERS[0]) && (st.getActions() & PlaybackState.ACTION_PLAY_FROM_SEARCH) != 0) {
             c.getTransportControls().playFromSearch(q, new android.os.Bundle());
             return;
         }
@@ -288,21 +288,41 @@ final class Hub {
         start(play, new Intent(Intent.ACTION_VIEW, Uri.parse(web)));
     }
 
-    /** плееры для выбора: [{id, name, on — стоит на телефоне, icon — его значок (data:), now — играет}] */
+    /**
+     * плееры для выбора: [{id, name, on — стоит на телефоне, icon — его значок (data:), now — играет}].
+     * Кроме знакомых — все музыкальные приложения телефона (Яндекс Музыка, VK, свой плеер…): их находит Android —
+     * у них есть служба медиатеки (для Android Auto) или раздел «Музыка» (не «играть по запросу» — его умеет и Google); id такого — пакет
+     */
     String players() {
         org.json.JSONArray out = new org.json.JSONArray();
         android.content.pm.PackageManager pm = ctx.getPackageManager();
         MediaController c = ctrl;
+        String now = c == null ? "" : c.getPackageName();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        seen.add(ctx.getPackageName());
         for (String[] x : PLAYERS) {
+            seen.add(x[1]);
             JSONObject o = new JSONObject();
             try {
-                o.put("id", x[0]).put("name", x[3]).put("now", c != null && x[1].equals(c.getPackageName()));
+                o.put("id", x[0]).put("name", x[3]).put("now", x[1].equals(now));
                 try {
                     android.graphics.drawable.Drawable d = pm.getApplicationIcon(x[1]);
                     o.put("on", true).put("icon", png(d));
                 } catch (android.content.pm.PackageManager.NameNotFoundException e) { o.put("on", false); }
             } catch (JSONException ignored) { }
             out.put(o);
+        }
+        java.util.List<String> more = new java.util.ArrayList<>();
+        if (!now.isEmpty()) more.add(now);
+        for (android.content.pm.ResolveInfo r : pm.queryIntentServices(new Intent("android.media.browse.MediaBrowserService"), 0)) more.add(r.serviceInfo.packageName);
+        for (android.content.pm.ResolveInfo r : pm.queryIntentActivities(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC), 0)) more.add(r.activityInfo.packageName);
+        for (String pkg : more) {
+            if (!seen.add(pkg) || pm.getLaunchIntentForPackage(pkg) == null) continue;
+            try {
+                android.content.pm.ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
+                out.put(new JSONObject().put("id", pkg).put("name", pm.getApplicationLabel(ai).toString())
+                        .put("now", pkg.equals(now)).put("on", true).put("icon", png(pm.getApplicationIcon(ai))));
+            } catch (Exception ignored) { }
         }
         return out.toString();
     }
@@ -320,7 +340,7 @@ final class Hub {
 
     /** открыть плеер ("ytm", "spotify", "apple", …); нет на телефоне — его страница в Google Play */
     void openPlayer(String which) {
-        String pkg = YTM;
+        String pkg = which != null && which.contains(".") ? which : YTM; // незнакомый плеер — по пакету
         for (String[] x : PLAYERS) if (x[0].equals(which)) pkg = x[1];
         Intent i = ctx.getPackageManager().getLaunchIntentForPackage(pkg);
         start(i, new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + pkg)),

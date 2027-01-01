@@ -38,7 +38,7 @@ function render() {
   $("title-tr").textContent = song.trTitle && song.trTitle !== src.title ? song.trTitle : "";
   $("artist").textContent = s.pin ? `${src.artist || ""} · −1: ${st.title || "…"}` : st.artist || "";
   $("state").textContent = song.status;
-  $("play-icon").setAttribute("d", st.playing ? "M6 19h4V5H6zm8-14v14h4V5z" : "M8 5v14l11-7z");
+  $("play-icon").setAttribute("d", st.playing ? "M8 5v14M16 5v14" : "M8 5v14l11-7z");
   $("minus").classList.toggle("on", !!s.pin);
   document.documentElement.style.setProperty("--size", s.size + "px");
   $("lyrics").classList.toggle("no-tr", !s.tr);
@@ -216,7 +216,10 @@ for (const b of document.querySelectorAll("[data-fold]")) {
   const sec = $(b.dataset.fold);
   const set = (closed) => { sec.classList.toggle("closed", closed); b.classList.toggle("closed", closed); };
   set(!!folded[b.dataset.fold]);
-  b.onclick = () => { folded[b.dataset.fold] = !folded[b.dataset.fold]; set(folded[b.dataset.fold]); localStorage.setItem("rm-fold", JSON.stringify(folded)); };
+  b.parentElement.onclick = (e) => {
+    if (e.target.closest("label")) return;
+    folded[b.dataset.fold] = !folded[b.dataset.fold]; set(folded[b.dataset.fold]); localStorage.setItem("rm-fold", JSON.stringify(folded));
+  };
 }
 $("quiet").onclick = () => rm.call("openQuiet");
 $("spot").onchange = () => rm.setSettings({ spot: $("spot").value });
@@ -229,33 +232,37 @@ $("shift-plus").onclick = () => perSong("shift", Math.round((song.shift() + 0.5)
 
 // ---------- значки строк настроек (data-i) ----------
 const ICONS = {
-  app: "M17 1H7a2 2 0 0 0-2 2v18c0 1.1.9 2 2 2h10a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2m0 18H7V5h10zm-1-6h-3V8h-2v5H8l4 4z",
-  text: "M20 4H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2M4 12h4v2H4zm10 6H4v-2h10zm6 0h-4v-2h4zm0-4H10v-2h10z",
-  overlay: "M19 7h-8v6h8zm2-4H3a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h18a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2m0 16H3V5h18z",
-  size: "M9 4v3h5v12h3V7h5V4zm-6 8h3v7h3v-7h3V9H3z",
-  place: "M8 19h3v4h2v-4h3l-4-4zm8-14h-3V1h-2v4H8l4 4zM4 11v2h16v-2z",
-  quiet: "M20 18.69 7.84 6.14 5.27 3.49 4 4.76l2.8 2.8v.01c-.52.99-.8 2.16-.8 3.42v5l-2 2v1h13.73l2 2L21 19.72zM12 22c1.11 0 2-.89 2-2h-4c0 1.11.89 2 2 2m6-7.32V11c0-3.08-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68c-.15.03-.29.08-.42.12-.1.03-.2.07-.3.11h-.01c-.01 0-.01 0-.02.01-.23.09-.46.2-.68.31 0 0-.01 0-.01.01z",
-  shade: "M17.66 8 12 2.35 6.34 8A8 8 0 0 0 4 13.64c0 2 .78 4.11 2.34 5.67a8 8 0 0 0 11.32 0A8 8 0 0 0 17.66 8M6 14c.01-2 .62-3.27 1.76-4.4L12 5.27l4.24 4.38C17.38 10.77 17.99 12 18 14z",
-  tr: "m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z",
-  from: "M12 3v10.55A4 4 0 1 0 14 17V7h4V3z",
-  to: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m6.93 6h-2.95a15.7 15.7 0 0 0-1.38-3.56A8 8 0 0 1 18.93 8M12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96M4.26 14a8.2 8.2 0 0 1 0-4h3.38a16.5 16.5 0 0 0 0 4zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56A8 8 0 0 1 5.08 16m2.95-8H5.08a8 8 0 0 1 4.33-3.56A15.7 15.7 0 0 0 8.03 8M12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96M14.34 14H9.66a14.7 14.7 0 0 1 0-4h4.68a14.7 14.7 0 0 1 0 4m.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8 8 0 0 1-4.33 3.56M16.36 14a16.5 16.5 0 0 0 0-4h3.38a8.2 8.2 0 0 1 0 4z",
-  shift: "M15 1H9v2h6zm-4 13h2V8h-2zm8.03-6.61 1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42A9 9 0 0 0 12 4a9 9 0 1 0 7.03 3.39M12 20a7 7 0 1 1 0-14 7 7 0 0 1 0 14",
-  read: "M9 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8m0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4m7.76-9.64-1.68 1.69a3.3 3.3 0 0 1 0 3.89l1.68 1.69c2.02-2.02 2.02-5.07 0-7.27M20.07 2l-1.63 1.63c2.77 3.02 2.77 7.56 0 10.74L20.07 16c3.9-3.89 3.91-9.95 0-14",
-  voice: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8m0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4",
-  pitch: "M7 18h2V6H7zm4 4h2V2h-2zm-8-8h2v-4H3zm12 4h2V6h-2zm4-8v4h2v-4z",
-  rate: "m20.38 8.57-1.23 1.85a8 8 0 0 1-.22 7.58H5.07A8 8 0 0 1 15.58 6.85l1.85-1.23A10 10 0 0 0 3.35 19a2 2 0 0 0 1.72 1h13.85a2 2 0 0 0 1.74-1 10 10 0 0 0-.27-10.44zm-9.79 6.84a2 2 0 0 0 2.83 0l5.66-8.49-8.49 5.66a2 2 0 0 0 0 2.83",
-  vol: "M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02M14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77",
-  dim: "M18.5 12A4.5 4.5 0 0 0 16 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02M5 9v6h4l5 5V4L9 9z",
-  when: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16m.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z",
-  sample: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m-2 14.5v-9l6 4.5z",
-  share: "M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11A2.99 2.99 0 0 0 21 5a3 3 0 1 0-5.91.7L8.04 9.81A2.99 2.99 0 0 0 3 12a3 3 0 0 0 5.04 2.19l7.12 4.16c-.05.21-.08.43-.08.65a2.92 2.92 0 1 0 2.92-2.92",
-  send: "M2.01 21 23 12 2.01 3 2 10l15 2-15 2z",
-  get: "M19 9h-4V3H9v6H5l7 7zM5 18v2h14v-2z",
+  app: "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2M12 6.5v7M9 10.5l3 3 3-3M10.5 18.5h3",
+  text: "M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M6 11h3M12 11h6M6 15h9M18 15h.5",
+  overlay: "M3 4h18v16H3zM11 8h7v5h-7z",
+  size: "M10 5h10M15 5v14M3 11h7M6.5 11v8",
+  place: "M4 12h16M12 2v6M9 5l3 3 3-3M12 22v-6M9 19l3-3 3 3",
+  quiet: "M18 16v-5a6 6 0 0 0-12 0v5l-2 2h16zM10 21h4M3 3l18 18",
+  shade: "M12 3 6.6 9.2a7 7 0 1 0 10.8 0z",
+  tr: "M3 5h10M8 3v2M11 5c-1 4-3.5 7.5-7 10M6 9c1.5 3 3.5 5 6 6.5M13 21l4-10 4 10M14.5 17.5h5",
+  from: "M12 17V4h5M12 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+  to: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9M12 3c-2.5 2.5-3.8 5.5-3.8 9s1.3 6.5 3.8 9",
+  shift: "M12 6a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15M12 10v4M9.5 2.5h5M18 6.5l1.5-1.5",
+  read: "M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M2 21c0-3.5 3-6 7-6s7 2.5 7 6M17 6a4 4 0 0 1 0 5M19.5 3.5a8 8 0 0 1 0 10",
+  voice: "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21c0-4 3.5-7 8-7s8 3 8 7",
+  pitch: "M4 10v4M8 7v10M12 3v18M16 7v10M20 10v4",
+  rate: "M3.8 18a9 9 0 1 1 16.4 0zM12 14l4.5-4.5",
+  vol: "M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6a8 8 0 0 1 0 12",
+  dim: "M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6",
+  when: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2",
+  sample: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M10 8.5v7l5.5-3.5z",
+  share: "M18 2.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M6 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M18 16.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1",
+  send: "M3 20l18-8L3 4l2.5 8zM5.5 12H12",
+  player: "M9 3h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M3 7v12a2 2 0 0 0 2 2h12M15 6v6.5M15 6h2.5M15 12.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0",
+  minus: "M6 12h12",
+  plus: "M6 12h12M12 6v12",
 };
 const svg = (d) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.innerHTML = `<path d="${d}"/>`; return s; };
 for (const el of document.querySelectorAll("[data-i]")) el.prepend(svg(ICONS[el.dataset.i]));
+// − и + у чисел — линиями, как все значки
+for (const b of document.querySelectorAll(".step .btn")) b.append(svg(ICONS[b.id.endsWith("-minus") ? "minus" : "plus"]));
 
-// ---------- плеер: наверху — установленные (открыть), играющий подсвечен; не установленные — в настройках (Google Play) ----------
+// ---------- плеер: наверху — установленные (открыть), играющий подсвечен; в настройках — и не установленные (Google Play) ----------
 const BROWSER_PLAYERS = [["ytm", "YouTube Music"], ["spotify", "Spotify"], ["apple", "Apple Music"], ["tidal", "Tidal"], ["qobuz", "Qobuz"], ["deezer", "Deezer"], ["amazon", "Amazon Music"]];
 let playersSig = "";
 function renderPlayers() {
@@ -282,8 +289,8 @@ function renderPlayers() {
   const have = list.filter((p) => p.on), get = list.filter((p) => !p.on);
   $("idle-players").replaceChildren(...tiles(have));
   $("sheet-players").replaceChildren(...tiles(have));
-  $("get-players").replaceChildren(...tiles(get));
-  $("get-sec").hidden = !get.length;
+  // в настройках — все: установленные (открыть), за ними не установленные (Google Play)
+  $("get-players").replaceChildren(...tiles([...have, ...get]));
 }
 
 // ---------- обновление приложения (Updater.java: выпуски на GitHub) ----------
