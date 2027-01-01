@@ -35,6 +35,7 @@ function render() {
   $("lyrics").hidden = !$("gate").hidden || !$("idle").hidden;
   const src = s.pin || st;
   $("title").textContent = src.title || "";
+  $("title-tr").textContent = song.trTitle && song.trTitle !== src.title ? song.trTitle : "";
   $("artist").textContent = s.pin ? `${src.artist || ""} · −1: ${st.title || "…"}` : st.artist || "";
   $("state").textContent = song.status;
   $("play-icon").setAttribute("d", st.playing ? "M6 19h4V5H6zm8-14v14h4V5z" : "M8 5v14l11-7z");
@@ -83,12 +84,14 @@ function tick() {
   requestAnimationFrame(tick);
 }
 
-// −1: текст этой песни закрепляется, играющий плеер сразу включает её минусовку (Hub.search); второе нажатие — открепить
+// −1: текст этой песни закрепляется, играющий плеер сразу включает её минусовку (Hub.search); второе нажатие — открепить.
+// Минусовка кончилась и заиграла другая песня — −1 снимается сам (song.js pick)
 function minus() {
-  if (song.set.pin) { rm.setSettings({ pin: null }); return; }
+  if (song.set.pin) { rm.setSettings({ pin: null }); toast("−1 выключен: текст — у той песни, что играет"); return; }
   if (!song.src?.title) { toast("Сначала включите песню"); return; }
   const g = songOf({ title: song.src.title, author: song.src.artist });
-  rm.setSettings({ pin: { ...song.src } });
+  rm.setSettings({ pin: { title: song.src.title, artist: song.src.artist, duration: song.src.duration } });
+  toast("−1: включаю минусовку, текст этой песни остаётся");
   const ru = song.from === "ru" || /\p{Script=Cyrillic}/u.test(g.title + g.artist);
   const q = `${g.artist} ${g.title} ${ru ? "минус" : "karaoke"}`.trim();
   if (rm.isApp) rm.call("search", q);
@@ -98,7 +101,9 @@ function minus() {
 // ---------- настройки текста ----------
 function renderSheet() {
   const s = song.set;
-  for (const b of document.querySelectorAll("[data-show]")) b.classList.toggle("on", String(+s.show) === b.dataset.show);
+  $("show").checked = s.show;
+  // без текста у нотки — его место и подложка ни к чему (в окне приложения текст есть всегда)
+  for (const el of document.querySelectorAll(".by-show")) el.classList.toggle("off", !s.show);
   $("spot").value = s.spot;
   // «Специальные возможности» → Record Music: нотка без предупреждения Android
   $("quiet-row").hidden = !rm.isApp;
@@ -115,7 +120,8 @@ function renderSheet() {
   $("from").options[0].text = song.from && !manual ? `Сам: ${langName(song.from)}` : "Сам";
   $("from").value = manual || "auto";
   const v = voiceSet();
-  for (const b of document.querySelectorAll("[data-von]")) b.classList.toggle("on", String(+v.on) === b.dataset.von);
+  $("von").checked = v.on;
+  $("voice-sec").classList.toggle("off", !v.on);
   $("dim").checked = v.dim;
   for (const b of document.querySelectorAll("[data-when]")) b.classList.toggle("on", v.when === b.dataset.when);
   const num = (x) => x.toLocaleString("ru", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -158,8 +164,8 @@ function voiceList() {
 rm.on("voices", () => { listed = ""; voiceList(); });
 
 $("voice").onchange = () => setVoice({ by: { ...voiceSet().by, [song.set.to]: $("voice").value } });
-for (const b of document.querySelectorAll("[data-von]")) b.onclick = () => {
-  const on = b.dataset.von === "1";
+$("von").onchange = () => {
+  const on = $("von").checked;
   setVoice({ on });
   // реплики голосу даёт текст поверх экрана — он нужен включённым (сам текст можно спрятать)
   if (on && rm.isApp && !rm.call("overlayOn")) { rm.call("overlay", true); setTimeout(render, 400); }
@@ -203,7 +209,15 @@ $("from").replaceChildren(new Option("Сам", "auto"), ...FROM.map((c) => new O
 $("to").replaceChildren(...TO.map((c) => new Option(langName(c), c)));
 $("from").onchange = () => perSong("from", $("from").value === "auto" ? null : $("from").value);
 $("to").onchange = () => rm.setSettings({ to: $("to").value });
-for (const b of document.querySelectorAll("[data-show]")) b.onclick = () => rm.setSettings({ show: b.dataset.show === "1" });
+$("show").onchange = () => rm.setSettings({ show: $("show").checked });
+// свернуть / развернуть раздел настроек — помнится на этом устройстве
+const folded = (() => { try { return JSON.parse(localStorage.getItem("rm-fold")) || {}; } catch { return {}; } })();
+for (const b of document.querySelectorAll("[data-fold]")) {
+  const sec = $(b.dataset.fold);
+  const set = (closed) => { sec.classList.toggle("closed", closed); b.classList.toggle("closed", closed); };
+  set(!!folded[b.dataset.fold]);
+  b.onclick = () => { folded[b.dataset.fold] = !folded[b.dataset.fold]; set(folded[b.dataset.fold]); localStorage.setItem("rm-fold", JSON.stringify(folded)); };
+}
 $("quiet").onclick = () => rm.call("openQuiet");
 $("spot").onchange = () => rm.setSettings({ spot: $("spot").value });
 for (const b of document.querySelectorAll("[data-shade]")) b.onclick = () => rm.setSettings({ shade: b.dataset.shade === "1" });
@@ -236,11 +250,12 @@ const ICONS = {
   sample: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m-2 14.5v-9l6 4.5z",
   share: "M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11A2.99 2.99 0 0 0 21 5a3 3 0 1 0-5.91.7L8.04 9.81A2.99 2.99 0 0 0 3 12a3 3 0 0 0 5.04 2.19l7.12 4.16c-.05.21-.08.43-.08.65a2.92 2.92 0 1 0 2.92-2.92",
   send: "M2.01 21 23 12 2.01 3 2 10l15 2-15 2z",
+  get: "M19 9h-4V3H9v6H5l7 7zM5 18v2h14v-2z",
 };
 const svg = (d) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.innerHTML = `<path d="${d}"/>`; return s; };
 for (const el of document.querySelectorAll("[data-i]")) el.prepend(svg(ICONS[el.dataset.i]));
 
-// ---------- плеер: значки приложений на телефоне; играющий — подсвечен, не установленный — в Google Play ----------
+// ---------- плеер: наверху — установленные (открыть), играющий подсвечен; не установленные — в настройках (Google Play) ----------
 const BROWSER_PLAYERS = [["ytm", "YouTube Music"], ["spotify", "Spotify"], ["apple", "Apple Music"], ["tidal", "Tidal"], ["qobuz", "Qobuz"], ["deezer", "Deezer"], ["amazon", "Amazon Music"]];
 let playersSig = "";
 function renderPlayers() {
@@ -254,7 +269,7 @@ function renderPlayers() {
   $("player-img").hidden = !now?.icon;
   $("player-svg").style.display = now?.icon ? "none" : "";
   if (now?.icon) $("player-img").src = now.icon;
-  const tiles = () => list.map((p) => {
+  const tiles = (some) => some.map((p) => {
     const b = document.createElement("button");
     b.className = "tile" + (p.now ? " on" : "") + (p.on ? "" : " get");
     const pic = p.icon ? Object.assign(document.createElement("img"), { src: p.icon, alt: "" }) : svg(ICONS.from);
@@ -264,8 +279,11 @@ function renderPlayers() {
     b.onclick = () => { closeSheets(); rm.call("openPlayer", p.id); };
     return b;
   });
-  $("idle-players").replaceChildren(...tiles());
-  $("sheet-players").replaceChildren(...tiles());
+  const have = list.filter((p) => p.on), get = list.filter((p) => !p.on);
+  $("idle-players").replaceChildren(...tiles(have));
+  $("sheet-players").replaceChildren(...tiles(have));
+  $("get-players").replaceChildren(...tiles(get));
+  $("get-sec").hidden = !get.length;
 }
 
 // ---------- обновление приложения (Updater.java: выпуски на GitHub) ----------

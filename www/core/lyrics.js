@@ -61,14 +61,29 @@ function pick(list, song, duration) {
   return best && best[1] > -50 ? best[0] : null;
 }
 
-const ask = (path, params) => fetch(API + path + "?" + new URLSearchParams(params)).then((r) => (r.ok ? r.json() : [])).catch(() => []);
+// ответ LRCLIB; нет связи, сервер занят или молчит 15 с — ошибка (бросает), а не «текста нет»: иначе сбой сети
+// запоминался как «не нашлось», и песня, у которой текст есть, сутки оставалась без него
+async function ask(path, params) {
+  let r;
+  try { r = await fetch(API + path + "?" + new URLSearchParams(params), { signal: AbortSignal.timeout(15000) }); }
+  catch { throw new Error("нет связи с базой текстов"); }
+  if (r.status === 404) return path === "search" ? [] : null;
+  if (!r.ok) throw new Error(`база текстов не ответила (${r.status})`);
+  return r.json();
+}
 
-// → { lines: [{t, text}] | null, plain: "..." | "", song } или null — текста нет
+// → { lines: [{t, text}] | null, plain: "..." | "", song } или null — текста нет; нет связи — бросает
 export async function findLyrics(video, duration) {
   const song = songOf(video);
   if (!song.title) return null;
   let found = null;
-  if (song.artist) found = pick(await ask("search", { track_name: song.title, artist_name: song.artist }), song, duration);
+  // точная запись: исполнитель, название и та же длина (±3 с) — та же версия песни, что играет, строки в такт.
+  // Альбом не передаём: у YouTube Music он часто назван иначе («… (Remastered)»), и LRCLIB тогда не находит
+  if (song.artist && duration) {
+    const r = await ask("get", { track_name: song.title, artist_name: song.artist, duration: Math.round(duration) });
+    if (r && (r.syncedLyrics || r.instrumental) && Math.abs((r.duration || 0) - duration) <= 3) found = r;
+  }
+  if (!found && song.artist) found = pick(await ask("search", { track_name: song.title, artist_name: song.artist }), song, duration);
   if (!found) found = pick(await ask("search", { q: `${song.artist} ${song.title}`.trim() }), song, duration);
   if (!found) found = pick(await ask("search", { q: song.title }), song, duration);
   if (!found) return null;

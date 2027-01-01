@@ -47,7 +47,11 @@ final class Hub {
     private boolean listening;
 
     private final MediaController.Callback cb = new MediaController.Callback() {
-        @Override public void onPlaybackStateChanged(PlaybackState s) { push(); }
+        @Override public void onPlaybackStateChanged(PlaybackState s) {
+            push();
+            // этот плеер встал — может, играет уже другой (или тот же плеер завёл новую сессию)
+            if (s == null || s.getState() != PlaybackState.STATE_PLAYING) recheck();
+        }
         @Override public void onMetadataChanged(MediaMetadata m) { push(); }
         @Override public void onSessionDestroyed() { connect(); }
     };
@@ -101,8 +105,25 @@ final class Hub {
         });
     }
 
-    // играющий YouTube Music → любой играющий → YouTube Music → первый
-    private void pick(List<MediaController> list) {
+    private long checked;
+
+    /** сверить, с тем ли плеером связь: сессия могла смениться без сигнала (Samsung, YouTube Music заводит новую) —
+     * тогда кнопка «играть» и время текста расходятся с музыкой. Зовут страницы (раз в 5 с) и кнопки плеера */
+    void recheck() {
+        main.post(() -> {
+            long t = SystemClock.elapsedRealtime();
+            if (t - checked < 2000 || !hasAccess()) return;
+            checked = t;
+            try {
+                pick(ctx.getSystemService(MediaSessionManager.class).getActiveSessions(new ComponentName(ctx, Listener.class)), false);
+            } catch (SecurityException e) { listening = false; }
+        });
+    }
+
+    private void pick(List<MediaController> list) { pick(list, true); }
+
+    // играющий YouTube Music → любой играющий → YouTube Music → первый. same — разослать и без смены плеера
+    private void pick(List<MediaController> list, boolean same) {
         MediaController best = null;
         if (list != null) {
             int bestRank = -1;
@@ -114,7 +135,8 @@ final class Hub {
             }
         }
         MediaController was = ctrl;
-        if (was != null && best != null && was.getSessionToken().equals(best.getSessionToken())) { push(); return; }
+        if (was != null && best != null && was.getSessionToken().equals(best.getSessionToken())) { if (same) push(); return; }
+        if (was == null && best == null) { if (same) push(); return; }
         if (was != null) was.unregisterCallback(cb);
         ctrl = best;
         if (best != null) best.registerCallback(cb, main);
@@ -174,6 +196,12 @@ final class Hub {
     }
 
     void control(String what, double ms) {
+        checked = 0;
+        if (what.equals("toggle") || what.equals("stop")) {
+            // нажали — сначала свериться с плеерами: кнопка должна попасть в тот, что играет сейчас
+            try { pick(ctx.getSystemService(MediaSessionManager.class).getActiveSessions(new ComponentName(ctx, Listener.class)), false); }
+            catch (SecurityException ignored) { }
+        }
         MediaController c = ctrl;
         if (c == null) {
             // плеер ещё не играл: кнопка «играть» — как на наушниках; Android отдаёт её последнему плееру

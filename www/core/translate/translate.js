@@ -10,10 +10,11 @@ const code = (lang) => String(lang || "").toLowerCase().split(/[-_]/)[0];
 export const langName = (lang) => { try { return new Intl.DisplayNames(["ru"], { type: "language" }).of(code(lang)) || lang; } catch { return lang; } };
 
 let index = null, asked = null;
-export const translatorReady = () => (asked ??= fetch(`${HOST}index.json`)
+export const translatorReady = () => (asked ??= fetch(`${HOST}index.json`, { signal: AbortSignal.timeout(15000) })
   .then((r) => (r.ok ? r.json() : null))
   .then((j) => (index = j?.pairs && j?.engine ? j : null))
-  .catch(() => { asked = null; return null; }));
+  .catch(() => null)
+  .then((j) => { if (!j) asked = null; return j; })); // не скачался — в следующий раз спросить снова
 
 export function route(from, to) {
   const a = code(from), b = code(to);

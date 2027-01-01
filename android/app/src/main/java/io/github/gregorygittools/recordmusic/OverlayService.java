@@ -310,8 +310,7 @@ public class OverlayService extends Service {
         int size = Math.round(60 * dm.density), box = Math.round(80 * dm.density), pad = Math.round(10 * dm.density);
         trash = new ImageView(this);
         trash.setImageResource(R.drawable.ic_trash);
-        trash.setPadding(pad, pad, pad, pad);
-        trash.setBackground(circle("#26262c"));
+        trash.setPadding(pad, pad, pad, pad); // без кружка под ней: белая с тёмным кантом — видна на любом фоне
         FrameLayout frame = new FrameLayout(this);
         frame.addView(trash, new FrameLayout.LayoutParams(size, size, Gravity.CENTER));
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(box, box, type,

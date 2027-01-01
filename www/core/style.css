@@ -43,6 +43,8 @@ button, select { font: inherit; color: inherit; }
 .top { display: flex; align-items: center; gap: var(--gap); padding: var(--gap) var(--gap) 0 16px; }
 .now { flex: 1; min-width: 0; }
 .now-title { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.title-tr { font-weight: 400; color: var(--muted); }
+.title-tr:not(:empty)::before { content: " · "; }
 .now-artist { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 20px; }
 .state { min-height: 20px; padding: 0 16px; font-size: 12px; color: var(--muted); }
 
@@ -90,7 +92,17 @@ button, select { font: inherit; color: inherit; }
 .opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; border-top: 1px solid var(--line); }
 .opt > span:first-child { color: var(--muted); display: flex; align-items: center; gap: 12px; }
 [data-i] > svg { width: 21px; height: 21px; flex: none; fill: currentColor; }
-.sheet-sub[data-i] { display: flex; align-items: center; gap: 12px; }
+/* заголовок раздела: галочка (весь раздел вкл./выкл.) и свернуть / развернуть */
+.sheet-sub { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sheet-sub [data-i] { display: flex; align-items: center; gap: 12px; }
+.head-check { display: flex; align-items: center; cursor: pointer; }
+.head-check input { width: 22px; height: 22px; margin: 0 12px 0 0; accent-color: var(--active); cursor: pointer; }
+.fold svg { transition: transform 0.2s; }
+.fold.closed svg { transform: rotate(-90deg); }
+.sec.closed { display: none; }
+/* выключено галочкой в заголовке — видно, но не нажимается */
+.sec.off, .opt.off { opacity: 0.4; pointer-events: none; }
+#get-players { margin: 4px auto 0; padding: 8px 0; }
 #sample[data-i], #share[data-i] { display: flex; align-items: center; gap: 6px; }
 #sample > svg, #share > svg { width: 18px; height: 18px; }
 .chips { display: flex; gap: 6px; }

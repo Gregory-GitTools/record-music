@@ -12,7 +12,7 @@
 <body>
   <header class="top">
     <div class="now">
-      <div class="now-title" id="title"></div>
+      <div class="now-title"><span id="title"></span><span class="title-tr" id="title-tr"></span></div>
       <div class="now-artist" id="artist"></div>
     </div>
     <button class="btn" id="player-btn" title="Плеер"><img id="player-img" alt="" hidden><svg id="player-svg" viewBox="0 0 24 24"><path d="M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2m-2 5h-3v5.5a2.5 2.5 0 1 1-1-2V5h4zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4z"/></svg></button>
@@ -53,25 +53,31 @@
     <div class="sheet-head"><span>Настройки</span><button class="btn" id="sheet-close" data-close title="Закрыть"><svg viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button></div>
     <div class="opt" id="app-row" hidden><span data-i="app">Приложение <b id="app-ver"></b></span><button class="chip upd" id="upd"></button></div>
     <div class="opt"><span data-i="share">Поделиться</span><button class="chip" id="share" data-i="send">Отправить</button></div>
-    <div class="sheet-sub" data-i="text">Текст</div>
-    <div class="opt"><span data-i="overlay">Поверх экрана</span><span class="chips"><button class="chip" data-show="1">Показывать</button><button class="chip" data-show="0">Нет</button></span></div>
-    <div class="opt" id="quiet-row" hidden><span data-i="quiet">Предупреждение в шторке</span><button class="chip" id="quiet">Убрать</button></div>
-    <div class="opt"><span data-i="size">Размер</span><span class="step"><button class="btn small" id="size-minus">−</button><b id="size"></b><button class="btn small" id="size-plus">+</button></span></div>
-    <div class="opt"><span data-i="place">Место</span><select id="spot"><option value="near">У нотки</option><option value="top">Вверху</option><option value="middle">В центре</option><option value="bottom">Внизу</option><option value="right">Справа</option><option value="left">Слева</option></select></div>
-    <div class="opt"><span data-i="shade">Подложка</span><span class="chips"><button class="chip" data-shade="1">Тёмная</button><button class="chip" data-shade="0">Нет</button></span></div>
-    <div class="opt"><span data-i="tr">Перевод</span><span class="chips"><button class="chip" data-tr="1">Да</button><button class="chip" data-tr="0">Нет</button></span></div>
-    <div class="opt"><span data-i="from">Язык песни</span><select id="from"></select></div>
-    <div class="opt"><span data-i="to">Перевод на</span><select id="to"></select></div>
-    <div class="opt"><span data-i="shift">Сдвиг текста</span><span class="step"><button class="btn small" id="shift-minus">−</button><b id="shift"></b><button class="btn small" id="shift-plus">+</button></span></div>
-    <div class="sheet-sub" data-i="read">Голос перевода</div>
-    <div class="opt"><span data-i="read">Читать</span><span class="chips"><button class="chip" data-von="1">Да</button><button class="chip" data-von="0">Нет</button></span></div>
-    <div class="opt"><span data-i="voice">Голос</span><select id="voice"></select></div>
-    <div class="opt"><span data-i="pitch">Тембр</span><span class="step"><button class="btn small" id="pitch-minus">−</button><b id="pitch"></b><button class="btn small" id="pitch-plus">+</button></span></div>
-    <div class="opt"><span data-i="rate">Скорость</span><span class="step"><button class="btn small" id="rate-minus">−</button><b id="rate"></b><button class="btn small" id="rate-plus">+</button></span></div>
-    <div class="opt"><span data-i="vol">Громкость</span><span class="step"><button class="btn small" id="vol-minus">−</button><b id="vol"></b><button class="btn small" id="vol-plus">+</button></span></div>
-    <label class="opt check"><span data-i="dim">Приглушить под переводом</span><input type="checkbox" id="dim"></label>
-    <div class="opt"><span data-i="when">Когда</span><span class="chips"><button class="chip" data-when="pause">В паузы</button><button class="chip" data-when="start">Сразу</button></span></div>
-    <div class="opt"><span id="voice-state"></span><button class="chip" id="sample" data-i="sample">Проба</button></div>
+    <div class="sheet-sub"><label class="head-check"><input type="checkbox" id="show"><span data-i="text">Текст нотки</span></label><button class="btn small fold" data-fold="text-sec" title="Свернуть / развернуть"><svg viewBox="0 0 24 24"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg></button></div>
+    <div class="sec" id="text-sec">
+      <div class="opt"><span data-i="from">Язык оригинала</span><select id="from"></select></div>
+      <div class="opt"><span data-i="tr">Перевод</span><span class="chips"><button class="chip" data-tr="1">Да</button><button class="chip" data-tr="0">Нет</button></span></div>
+      <div class="opt"><span data-i="to">Перевод на</span><select id="to"></select></div>
+      <div class="opt"><span data-i="size">Размер</span><span class="step"><button class="btn small" id="size-minus">−</button><b id="size"></b><button class="btn small" id="size-plus">+</button></span></div>
+      <div class="opt by-show"><span data-i="place">Место</span><select id="spot"><option value="near">У нотки</option><option value="top">Вверху</option><option value="middle">В центре</option><option value="bottom">Внизу</option><option value="right">Справа</option><option value="left">Слева</option></select></div>
+      <div class="opt by-show"><span data-i="shade">Подложка</span><span class="chips"><button class="chip" data-shade="1">Тёмная</button><button class="chip" data-shade="0">Нет</button></span></div>
+      <div class="opt"><span data-i="shift">Сдвиг текста</span><span class="step"><button class="btn small" id="shift-minus">−</button><b id="shift"></b><button class="btn small" id="shift-plus">+</button></span></div>
+      <div class="opt" id="quiet-row" hidden><span data-i="quiet">Предупреждение в шторке</span><button class="chip" id="quiet">Убрать</button></div>
+    </div>
+    <div class="sheet-sub"><label class="head-check"><input type="checkbox" id="von"><span data-i="read">Голос перевода</span></label><button class="btn small fold" data-fold="voice-sec" title="Свернуть / развернуть"><svg viewBox="0 0 24 24"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg></button></div>
+    <div class="sec" id="voice-sec">
+      <div class="opt"><span data-i="voice">Голос</span><select id="voice"></select></div>
+      <div class="opt"><span data-i="pitch">Тембр</span><span class="step"><button class="btn small" id="pitch-minus">−</button><b id="pitch"></b><button class="btn small" id="pitch-plus">+</button></span></div>
+      <div class="opt"><span data-i="rate">Скорость</span><span class="step"><button class="btn small" id="rate-minus">−</button><b id="rate"></b><button class="btn small" id="rate-plus">+</button></span></div>
+      <div class="opt"><span data-i="vol">Громкость</span><span class="step"><button class="btn small" id="vol-minus">−</button><b id="vol"></b><button class="btn small" id="vol-plus">+</button></span></div>
+      <label class="opt check"><span data-i="dim">Приглушить под переводом</span><input type="checkbox" id="dim"></label>
+      <div class="opt"><span data-i="when">Когда</span><span class="chips"><button class="chip" data-when="pause">В паузы</button><button class="chip" data-when="start">Сразу</button></span></div>
+      <div class="opt"><span id="voice-state"></span><button class="chip" id="sample" data-i="sample">Проба</button></div>
+    </div>
+    <div id="get-sec" hidden>
+      <div class="sheet-sub"><span data-i="get">Установить плеер</span><button class="btn small fold" data-fold="get-players" title="Свернуть / развернуть"><svg viewBox="0 0 24 24"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg></button></div>
+      <div class="players sec" id="get-players"></div>
+    </div>
   </div>
 
   <div class="sheet" id="player-sheet" hidden>

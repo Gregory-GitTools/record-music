@@ -26,7 +26,7 @@ final class Bridge {
         hub = Hub.get(ctx);
     }
 
-    @JavascriptInterface public String state() { return hub.state(); }
+    @JavascriptInterface public String state() { hub.recheck(); return hub.state(); }
     @JavascriptInterface public void control(String what, double ms) { hub.main.post(() -> hub.control(what, ms)); }
     @JavascriptInterface public String getSettings() { return hub.settings(); }
     @JavascriptInterface public void setSettings(String json) { hub.setSettings(json); }

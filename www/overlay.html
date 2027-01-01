@@ -46,12 +46,18 @@
     window.rmBubble = (x, y, size) => { nb = { x, y, size }; place(); };
     try { const w = (window.RM?.bubble() || "").split(",").map(Number); if (w.length === 3) nb = { x: w[0], y: w[1], size: w[2] }; } catch { /* браузер */ }
 
-    // исполнитель и песня — над текстом на 5 с, когда песня сменилась
+    // исполнитель и песня (с переводом названия) — над текстом на 5 с, когда песня сменилась;
+    // перевод названия пришёл, пока видно, — дописывается
+    const headText = (st) => {
+      const tr = !song.set.pin && song.trTitle && song.trTitle !== st.title ? ` (${song.trTitle})` : "";
+      return [st.artist, st.title + tr].filter(Boolean).join(" — ");
+    };
     function title() {
       const st = song.st;
-      if (!st?.title || song.key === songKey) return;
+      if (!st?.title) return;
+      if (song.key === songKey) { if (head.textContent) head.textContent = headText(st); return; }
       songKey = song.key;
-      head.textContent = [st.artist, st.title].filter(Boolean).join(" — ");
+      head.textContent = headText(st);
       clearTimeout(headOff);
       headOff = setTimeout(() => { head.textContent = ""; }, 5000);
     }
