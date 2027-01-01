@@ -4,7 +4,7 @@
 // так же добавляются свои песни (own: их текст не ищется и не заменяется найденным).
 // Запись: { key, title, artist, found, tr: { "<из>:<на>": { lines, title } }, own, at }
 // found — найденное: { lines, plain, instrumental, duration, song } или { none: true, at } — «не нашлось»
-import { parseLrc, songOf } from "./lyrics.js";
+import { parseLrc, songOf, sameTitle } from "./lyrics.js";
 
 const CACHE = "record-music-library";
 const url = (key) => `https://record-music.local/song/${encodeURIComponent(key)}`;
@@ -32,7 +32,12 @@ const moved = (async () => {
 export async function get(key) {
   await moved;
   const hit = await (await open()).match(url(key));
-  return hit ? hit.json() : null;
+  if (!hit) return null;
+  const s = await hit.json();
+  // найдено до 1.23 по соседу с тем же альбомом — текст чужой песни: искать заново
+  const t = s.found?.song?.title;
+  if (t && !s.own && s.title && !sameTitle(songOf({ title: s.title, author: s.artist }).title, t)) s.found = null;
+  return s;
 }
 
 // дописать в запись (второе окно могло сохранить своё — переводы складываются, найденный текст не затирается «не нашлось»)

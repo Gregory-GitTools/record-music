@@ -42,6 +42,11 @@ export function parseLrc(lrc) {
 }
 
 const norm = (s) => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+// та же песня по названию: совпало или одно содержит другое («Song» и «Song (feat. X)»)
+export function sameTitle(a, b) {
+  const x = norm(String(a).replace(/[([].*?[)\]]/g, "")), y = norm(String(b).replace(/[([].*?[)\]]/g, ""));
+  return !!x && !!y && (x === y || ` ${x} `.includes(` ${y} `) || ` ${y} `.includes(` ${x} `));
+}
 
 // лучший из найденных: синхронный, длина ближе к видео, название совпадает
 function pick(list, song, duration) {
@@ -51,6 +56,8 @@ function pick(list, song, duration) {
     else if (!r.plainLyrics) s -= 1000;
     if (duration && r.duration) s -= Math.min(60, Math.abs(r.duration - duration) * 3);
     if (norm(r.trackName) === norm(song.title)) s += 30;
+    // название другое — это другая песня (поиск по словам находит и соседей по альбому «Clouds»): не брать
+    else if (!sameTitle(r.trackName, song.title)) s -= 200;
     // исполнитель известен и не совпал — это чужая песня с тем же названием: её строки бегут не в такт.
     // Чужой текст хуже, чем никакого
     if (norm(r.artistName).includes(norm(song.artist)) || norm(song.artist).includes(norm(r.artistName))) s += 20;
@@ -63,7 +70,13 @@ function pick(list, song, duration) {
 
 // ответ LRCLIB; нет связи, сервер занят или молчит 15 с — ошибка (бросает), а не «текста нет»: иначе сбой сети
 // запоминался как «не нашлось», и песня, у которой текст есть, сутки оставалась без него
+// LRCLIB пускает несколько запросов подряд и дальше отвечает 429 — между запросами окна не меньше секунды
+const SPACE = 1000;
+let askAt = 0;
 async function ask(path, params) {
+  const wait = askAt - Date.now();
+  askAt = Math.max(Date.now(), askAt) + SPACE;
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
   let r;
   try { r = await fetch(API + path + "?" + new URLSearchParams(params), { signal: AbortSignal.timeout(15000) }); }
   catch { throw new Error("нет связи с базой текстов"); }
@@ -89,5 +102,5 @@ export async function findLyrics(video, duration) {
   if (!found) found = pick(await ask("search", { q: song.title }), song, duration);
   if (!found) return null;
   if (found.instrumental) return { lines: null, plain: "", instrumental: true, song };
-  return { lines: parseLrc(found.syncedLyrics), plain: found.plainLyrics || "", duration: found.duration || 0, song: { title: found.trackName, artist: found.artistName } };
+  return { lines: parseLrc(found.syncedLyrics), plain: found.plainLyrics || "", duration: found.duration || 0, song: { title: found.trackName, artist: found.artistName, album: found.albumName || "" } };
 }

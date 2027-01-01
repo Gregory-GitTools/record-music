@@ -273,6 +273,7 @@ const ICONS = {
   down: "M12 3v12M7.5 10.5 12 15l4.5-4.5M5 20h14",
   trash: "M4 6h16M9 6V4h6v2M6 6l1 14h10l1-14M10 10v6M14 10v6",
   link: "M10 14a4.5 4.5 0 0 0 6.4 0l3.3-3.3a4.5 4.5 0 0 0-6.4-6.4L12 5.6M14 10a4.5 4.5 0 0 0-6.4 0l-3.3 3.3a4.5 4.5 0 0 0 6.4 6.4l1.3-1.3",
+  disk: "M4 5h16v14H4zM4 14h16M16 16.5h.01",
   again: "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",
 };
 const svg = (d) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.innerHTML = `<path d="${d}"/>`; return s; };
@@ -309,22 +310,70 @@ async function renderLib() {
     rowsL.push(row);
   }
   $("pl-lists").replaceChildren(...rowsL);
-  $("lib-list").replaceChildren(...all.map((s) => {
-    const row = document.createElement("div");
-    row.className = "lib-row";
-    const name = document.createElement("span");
-    const marks = [s.own && "своя", Object.keys(s.tr || {}).length && "перевод"].filter(Boolean).join(", ");
-    name.textContent = [s.title || s.found.song?.title, s.artist || s.found.song?.artist].filter(Boolean).join(" — ");
-    if (marks) name.append(Object.assign(document.createElement("i"), { textContent: ` · ${marks}` }));
-    const del = document.createElement("button");
-    del.className = "btn small";
-    del.append(svg(ICONS.trash));
-    // удалённая строка оставляет место до закрытия настроек — кнопки ниже не прыгают под палец
-    del.onclick = async () => { $("lib-list").style.minHeight = $("lib-list").offsetHeight + "px"; await lib.remove(s.key); rm.tell({ what: "library" }); };
-    row.append(name, del);
-    return row;
-  }));
+  // место и объём: Cache Storage приложения (library.js), объём — сколько занимают записи
+  const bytes = all.reduce((n, s) => n + JSON.stringify(s).length * 2, 0);
+  $("lib-size").textContent = bytes < 1048576 ? `${Math.max(1, Math.round(bytes / 1024))} КБ` : `${(bytes / 1048576).toFixed(1).replace(".", ",")} МБ`;
+  $("lib-where").textContent = rm.isApp ? "Телефон: /data/data/io.github.gregorygittools.recordmusic/app_webview/Default/Service Worker/CacheStorage" : "Браузер: Cache Storage";
+  libAll = all;
+  drawLib();
 }
+
+// список библиотеки: поиск по любому признаку (песня, исполнитель, альбом, плейлист, слова) и группы
+let libAll = [], libGroup = localStorage.getItem("rm-lib-group") || "artist";
+const titleOf = (s) => s.title || s.found.song?.title || "";
+const artistOf = (s) => s.artist || s.found.song?.artist || "";
+function drawLib() {
+  const inLists = {};
+  for (const l of lists()) for (const t of l.tracks) (inLists[lib.keyOf(t)] ??= []).push(l.name);
+  const q = $("lib-q").value.trim().toLowerCase();
+  const words = (s) => (s.found.lines ? s.found.lines.map((l) => l.text).join(" ") : s.found.plain || "");
+  const shown = libAll.filter((s) => !q || [titleOf(s), artistOf(s), s.found.song?.album, ...(inLists[s.key] || []), words(s)].join(" ").toLowerCase().includes(q));
+  for (const c of document.querySelectorAll("[data-group]")) c.classList.toggle("on", c.dataset.group === libGroup);
+  // группа → песни; песня из двух плейлистов — в обоих
+  const groups = new Map();
+  for (const s of shown) {
+    const names = libGroup === "artist" ? [artistOf(s) || "Исполнитель не известен"]
+      : libGroup === "album" ? [s.found.song?.album || "Альбом не известен"]
+      : inLists[s.key] || ["Не в плейлисте"];
+    for (const g of names) (groups.get(g) || groups.set(g, []).get(g)).push(s);
+  }
+  const out = [];
+  for (const g of [...groups.keys()].sort((a, b) => a.localeCompare(b))) {
+    const h = document.createElement("div");
+    h.className = "lib-group";
+    h.textContent = g;
+    h.append(Object.assign(document.createElement("i"), { textContent: ` · ${groups.get(g).length}` }));
+    out.push(h);
+    for (const s of groups.get(g)) out.push(libRow(s));
+  }
+  $("lib-list").replaceChildren(...out);
+}
+function libRow(s) {
+  const row = document.createElement("div");
+  row.className = "lib-row";
+  const name = document.createElement("span");
+  const marks = [s.own && "своя", Object.keys(s.tr || {}).length && "перевод"].filter(Boolean).join(", ");
+  name.textContent = libGroup === "artist" ? titleOf(s) : [titleOf(s), artistOf(s)].filter(Boolean).join(" — ");
+  if (marks) name.append(Object.assign(document.createElement("i"), { textContent: ` · ${marks}` }));
+  // двойное касание — найти и включить в играющем плеере
+  let tap = 0;
+  name.onclick = () => {
+    if (Date.now() - tap > 400) { tap = Date.now(); return; }
+    tap = 0;
+    if (!rm.isApp) return toast("Включить — в приложении на телефоне");
+    rm.call("search", `${titleOf(s)} ${artistOf(s)}`.trim());
+    toast(`Включаю «${titleOf(s)}»`);
+  };
+  const del = document.createElement("button");
+  del.className = "btn small";
+  del.append(svg(ICONS.trash));
+  // удалённая строка оставляет место до закрытия настроек — кнопки ниже не прыгают под палец
+  del.onclick = async () => { $("lib-list").style.minHeight = $("lib-list").offsetHeight + "px"; await lib.remove(s.key); rm.tell({ what: "library" }); };
+  row.append(name, del);
+  return row;
+}
+$("lib-q").oninput = () => { $("lib-list").style.minHeight = ""; drawLib(); };
+for (const c of document.querySelectorAll("[data-group]")) c.onclick = () => { libGroup = c.dataset.group; localStorage.setItem("rm-lib-group", libGroup); drawLib(); };
 const libDone = () => { rm.tell({ what: "library" }); };
 $("lib-out").onclick = async () => {
   if (!rm.isApp) return toast("Файл — в приложении на телефоне");

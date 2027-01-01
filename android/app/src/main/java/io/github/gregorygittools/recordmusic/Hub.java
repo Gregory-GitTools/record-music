@@ -343,13 +343,40 @@ final class Hub {
         return "data:image/png;base64," + android.util.Base64.encodeToString(bo.toByteArray(), android.util.Base64.NO_WRAP);
     }
 
-    /** открыть плеер ("ytm", "spotify", "apple", …); нет на телефоне — его страница в Google Play */
+    /** пакет плеера, с которым связь (значок на нотке), или "" */
+    String playerPkg() {
+        MediaController c = ctrl;
+        return c == null ? "" : c.getPackageName();
+    }
+
+    /** открыть плеер ("ytm", "spotify", "apple", …); нет на телефоне — его страница в Google Play.
+     * Другой знакомый плеер закрывается: музыка в нём останавливается, приложение выгружается из памяти */
     void openPlayer(String which) {
         String pkg = which != null && which.contains(".") ? which : YTM; // незнакомый плеер — по пакету
         for (String[] x : PLAYERS) if (x[0].equals(which)) pkg = x[1];
         Intent i = ctx.getPackageManager().getLaunchIntentForPackage(pkg);
+        if (i != null) closeOthers(pkg);
         start(i, new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + pkg)),
                 new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + pkg)));
+    }
+
+    private void closeOthers(String keep) {
+        java.util.Set<String> known = new java.util.HashSet<>();
+        for (String[] x : PLAYERS) known.add(x[1]);
+        java.util.Set<String> stopped = new java.util.HashSet<>();
+        try {
+            for (MediaController c : ctx.getSystemService(MediaSessionManager.class).getActiveSessions(new ComponentName(ctx, Listener.class))) {
+                String p = c.getPackageName();
+                if (p.equals(keep) || !known.contains(p)) continue;
+                c.getTransportControls().stop();
+                stopped.add(p);
+            }
+        } catch (SecurityException ignored) { } // нет доступа к музыке — останавливать нечем
+        // остановленный плеер снимает уведомление не сразу — выгрузить его чуть позже
+        main.postDelayed(() -> {
+            android.app.ActivityManager am = ctx.getSystemService(android.app.ActivityManager.class);
+            for (String p : stopped) am.killBackgroundProcesses(p);
+        }, 2000);
     }
 
     void openApp() {

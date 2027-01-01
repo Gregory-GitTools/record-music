@@ -9,7 +9,7 @@ import { guessLang } from "./guess-lang.js";
 import { translate, translatorReady, route } from "./translate/translate.js";
 import * as rm from "./bridge.js";
 
-const GAP = 1500; // между песнями, мс
+const GAP = 4000; // между песнями, мс: играющей песне остаются запросы к базе текстов
 const WAIT = 60000; // база текстов отказала или нет связи — следующая попытка не раньше, мс
 const HOURS6 = 216e5;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

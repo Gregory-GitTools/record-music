@@ -411,9 +411,23 @@ public class OverlayService extends Service {
         getSystemService(NotificationManager.class).notify(1, notification());
     }
 
-    // кружок светится, пока музыка играет (правило Atlas: включённое — заливка --active, выключенное — нет)
+    // на нотке — значок плеера, с которым связь (нет плеера — нотка); кружок светится, пока музыка играет
+    // (правило Atlas: включённое — заливка --active, выключенное — нет)
+    private String bubblePkg = "";
+
     private void paintBubble() {
         if (bubble == null) return;
+        String pkg = hub.playerPkg();
+        if (!pkg.equals(bubblePkg)) {
+            bubblePkg = pkg;
+            DisplayMetrics dm = getResources().getDisplayMetrics();
+            android.graphics.drawable.Drawable icon = null;
+            try { if (!pkg.isEmpty()) icon = getPackageManager().getApplicationIcon(pkg); }
+            catch (android.content.pm.PackageManager.NameNotFoundException ignored) { }
+            int pad = Math.round((icon != null ? 4 : 10) * dm.density);
+            bubble.setPadding(pad, pad, pad, pad);
+            if (icon != null) bubble.setImageDrawable(icon); else bubble.setImageResource(R.drawable.ic_note);
+        }
         boolean on = hub.now()[1] == 1;
         if (on == lit && bubble.getBackground() != null) return;
         lit = on;
