@@ -17,6 +17,7 @@
         <package android:name="com.qobuz.music" />
         <package android:name="deezer.android.app" />
         <package android:name="com.amazon.mp3" />
+        <package android:name="com.n7mobile.nplayer" />
     </queries>
 
     <application
@@ -34,6 +35,12 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- «Поделиться» плейлистом в YouTube Music или Spotify → Record Music: скачать слова всех его песен -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
 

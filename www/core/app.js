@@ -1,7 +1,7 @@
 // Окно приложения: что играет, весь текст песни караоке с переводом, кнопки плеера, −1 и настройки текста
 import * as rm from "./bridge.js";
 import { createSong } from "./song.js";
-import { createPlaylist, progress } from "./playlist.js";
+import { createPlaylist, progress, lists, saveList, dropList } from "./playlist.js";
 import * as lib from "./library.js";
 import { songOf } from "./lyrics.js";
 import { lineEl, paint } from "./karaoke.js";
@@ -272,6 +272,8 @@ const ICONS = {
   in: "M12 3v12M7.5 10.5 12 15l4.5-4.5M4 14v6h16v-6",
   down: "M12 3v12M7.5 10.5 12 15l4.5-4.5M5 20h14",
   trash: "M4 6h16M9 6V4h6v2M6 6l1 14h10l1-14M10 10v6M14 10v6",
+  link: "M10 14a4.5 4.5 0 0 0 6.4 0l3.3-3.3a4.5 4.5 0 0 0-6.4-6.4L12 5.6M14 10a4.5 4.5 0 0 0-6.4 0l-3.3 3.3a4.5 4.5 0 0 0 6.4 6.4l1.3-1.3",
+  again: "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",
 };
 const svg = (d) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.innerHTML = `<path d="${d}"/>`; return s; };
 for (const el of document.querySelectorAll("[data-i]")) el.prepend(svg(ICONS[el.dataset.i]));
@@ -286,6 +288,27 @@ async function renderLib() {
   const p = await progress();
   $("pl-row").classList.toggle("off", !p.all);
   $("pl-have").textContent = p.all ? `${p.have} из ${p.all}` : "";
+  // плейлисты по ссылке: у скольких песен есть слова; обновить (список мог измениться) и убрать
+  const rowsL = [];
+  for (const l of lists()) {
+    const n = await progress(l.tracks);
+    const row = document.createElement("div");
+    row.className = "lib-row";
+    const name = document.createElement("span");
+    name.textContent = l.name;
+    name.append(Object.assign(document.createElement("i"), { textContent: ` · слова ${n.words} из ${n.all}` + (n.have < n.all ? ` · проверено ${n.have}` : "") }));
+    const again = document.createElement("button");
+    again.className = "btn small";
+    again.append(svg(ICONS.again));
+    again.onclick = () => rm.call("readLink", l.link);
+    const del = document.createElement("button");
+    del.className = "btn small";
+    del.append(svg(ICONS.trash));
+    del.onclick = () => { dropList(l.link); renderLib(); };
+    row.append(name, again, del);
+    rowsL.push(row);
+  }
+  $("pl-lists").replaceChildren(...rowsL);
   $("lib-list").replaceChildren(...all.map((s) => {
     const row = document.createElement("div");
     row.className = "lib-row";
@@ -309,6 +332,23 @@ $("lib-out").onclick = async () => {
 };
 $("lib-in").onclick = () => (rm.isApp ? rm.call("openFile") : toast("Файл — в приложении на телефоне"));
 $("pl-get").onclick = () => { rm.tell({ what: "playlist" }); toast("Скачиваю плейлист"); };
+// ссылка на плейлист: «Поделиться» в YouTube Music / Spotify → Record Music, или скопировать и «Вставить»
+$("pl-paste").onclick = () => {
+  if (!rm.isApp) return toast("Плейлист — в приложении на телефоне");
+  if (!rm.call("pasteLink")) toast("В буфере нет ссылки на плейлист YouTube Music или Spotify");
+};
+function onLink(m) {
+  if (m?.state === "load") return toast("Читаю плейлист…");
+  if (m?.error) return toast(`Плейлист: ${m.error}`);
+  if (!m?.tracks) return;
+  saveList({ link: m.link, name: m.name, tracks: m.tracks });
+  toast(`«${m.name}»: ${m.tracks.length} песен — скачиваю слова`);
+  rm.tell({ what: "playlist" });
+  if (!$("sheet").hidden) renderLib();
+}
+rm.on("link", onLink);
+window.rmLinkReady = true;
+try { const p = rm.call("takeLink"); if (p) onLink(JSON.parse(p)); } catch { /* браузер */ }
 // удалить всё — вторым нажатием
 let clearArm = 0;
 $("lib-clear").onclick = async () => {
@@ -329,7 +369,7 @@ rm.on("tell", (m) => { if (m?.what === "stored" && !$("sheet").hidden) renderLib
 rm.on("queue", () => { if (!$("sheet").hidden) renderLib(); });
 
 // ---------- плеер: наверху — установленные (открыть), играющий подсвечен; в настройках — и не установленные (Google Play) ----------
-const BROWSER_PLAYERS = [["ytm", "YouTube Music"], ["spotify", "Spotify"], ["apple", "Apple Music"], ["tidal", "Tidal"], ["qobuz", "Qobuz"], ["deezer", "Deezer"], ["amazon", "Amazon Music"]];
+const BROWSER_PLAYERS = [["ytm", "YouTube Music"], ["spotify", "Spotify"], ["apple", "Apple Music"], ["tidal", "Tidal"], ["qobuz", "Qobuz"], ["deezer", "Deezer"], ["amazon", "Amazon Music"], ["n7", "n7player"]];
 let playersSig = "";
 // кнопка плеера в заголовке
 const BRAND = {

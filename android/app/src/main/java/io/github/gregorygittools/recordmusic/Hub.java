@@ -284,6 +284,8 @@ final class Hub {
             { "qobuz", "com.qobuz.music", "https://play.qobuz.com/search?q=", "Qobuz" },
             { "deezer", "deezer.android.app", "https://www.deezer.com/search/", "Deezer" },
             { "amazon", "com.amazon.mp3", "https://music.amazon.com/search/", "Amazon Music" },
+            // свои файлы на телефоне; поиска в сети нет — −1 ищет в YouTube Music
+            { "n7", "com.n7mobile.nplayer", "https://music.youtube.com/search?q=", "n7player" },
     };
 
     /**

@@ -1,4 +1,5 @@
-// Плейлист скачивается заранее: текст и перевод каждой песни очереди плеера — в библиотеку (library.js),
+// Плейлист скачивается заранее: текст и перевод каждой песни очереди плеера и плейлистов по ссылке
+// («Поделиться» в YouTube Music / Spotify → Record Music) — в библиотеку (library.js),
 // по одной песне с паузой, чтобы база текстов не отказывала. Дальше песни плейлиста открываются без сети.
 // Запускается, когда плеер сменил очередь или песню, и кнопкой «Скачать» в настройках (без таймеров).
 // Качает одно окно — то, что переводит (второе в это время берёт готовое из библиотеки)
@@ -18,16 +19,28 @@ export function queue() {
   try { return JSON.parse(rm.call("queue") || "[]").filter((x) => x.title); } catch { return []; }
 }
 
-// сколько песен очереди уже в библиотеке (с текстом или «не нашлось»): { all, have }
-export async function progress() {
-  const q = queue();
-  let have = 0;
-  for (const x of q) if ((await lib.get(lib.keyOf(x)))?.found) have++;
-  return { all: q.length, have };
+// плейлисты по ссылке: [{ link, name, tracks: [{ title, artist, duration }], at }] — общие для обоих окон
+const LISTS = "rm-lists";
+export function lists() { try { return JSON.parse(localStorage.getItem(LISTS)) || []; } catch { return []; } }
+export function saveList(l) {
+  const all = lists().filter((x) => x.link !== l.link);
+  localStorage.setItem(LISTS, JSON.stringify([{ ...l, at: Date.now() }, ...all]));
+}
+export function dropList(link) { localStorage.setItem(LISTS, JSON.stringify(lists().filter((x) => x.link !== link))); }
+
+// сколько песен уже в библиотеке: { all, have — проверены (со словами или «не нашлось»), words — со словами }
+export async function progress(q = queue()) {
+  let have = 0, words = 0;
+  for (const x of q) {
+    const f = (await lib.get(lib.keyOf(x)))?.found;
+    if (f) have++;
+    if (f && !f.none) words++;
+  }
+  return { all: q.length, have, words };
 }
 
 export function createPlaylist(song, canRun) {
-  let busy = false, done = "", pause = 0;
+  let busy = false, again = false, done = "", pause = 0;
 
   async function one(x) {
     const key = lib.keyOf(x);
@@ -51,8 +64,11 @@ export function createPlaylist(song, canRun) {
 
   // force — кнопка «Скачать»: сразу, даже если очередь уже скачивалась или была пауза после отказа
   async function run(force = false) {
-    if (busy || !canRun()) return;
-    const q = queue();
+    if (busy) { again ||= force; return; } // пришёл новый плейлист во время скачивания — после него ещё круг
+    if (!canRun()) return;
+    // сначала очередь плеера, за ней плейлисты по ссылке; одна песня — один раз
+    const seen = new Set();
+    const q = [...queue(), ...lists().flatMap((l) => l.tracks)].filter((x) => { const k = lib.keyOf(x); return !seen.has(k) && seen.add(k); });
     const sig = JSON.stringify(q.map((x) => [x.title, x.artist]));
     if (!q.length || (!force && (sig === done || Date.now() < pause))) return;
     busy = true;
@@ -62,7 +78,10 @@ export function createPlaylist(song, canRun) {
         if (lib.keyOf(x) !== song.key) await one(x); // играющую песню ищет сама страница
       }
       done = sig;
-    } catch { pause = Date.now() + WAIT; } finally { busy = false; }
+    } catch { pause = Date.now() + WAIT; } finally {
+      busy = false;
+      if (again) { again = false; run(true); }
+    }
   }
 
   rm.on("queue", () => run());

@@ -3,8 +3,8 @@
 const native = window.RM;
 export const isApp = !!native;
 
-const subs = { state: [], settings: [], translated: [], voices: [], update: [], queue: [], tell: [], file: [] };
-// телефон присылает: rmPush("state" | "settings" | "translated" | "voices" | "update" | "queue" | "tell" | "file", данные)
+const subs = { state: [], settings: [], translated: [], voices: [], update: [], queue: [], tell: [], file: [], link: [] };
+// телефон присылает: rmPush("state" | "settings" | "translated" | "voices" | "update" | "queue" | "tell" | "file" | "link", данные)
 window.rmPush = (kind, data) => subs[kind]?.forEach((f) => f(data));
 export const on = (kind, f) => subs[kind].push(f);
 

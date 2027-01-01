@@ -45,6 +45,46 @@ public class MainActivity extends Activity {
         setContentView(box);
         Hub.get(this).connect();
         Updater.get(this).check(); // при старте: нет ли новой версии
+        shared(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(android.content.Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        shared(i);
+    }
+
+    // ---- плейлист, которым поделились из YouTube Music или Spotify: список песен читается в фоне (Links) ----
+    private static String pending; // ответ ждёт страницу
+
+    static synchronized String takeLink() { String p = pending; pending = null; return p == null ? "" : p; }
+
+    private void shared(android.content.Intent i) {
+        if (i == null || !android.content.Intent.ACTION_SEND.equals(i.getAction())) return;
+        String text = i.getStringExtra(android.content.Intent.EXTRA_TEXT);
+        i.setAction(null); // поворот экрана не прочитает его снова
+        String link = Links.find(text);
+        readLink(link != null ? link : String.valueOf(text));
+    }
+
+    void readLink(String link) {
+        tellLink("{\"state\":\"load\"}");
+        new Thread(() -> {
+            String json;
+            try { json = Links.read(link).toString(); }
+            catch (Exception e) { json = "{\"error\":" + org.json.JSONObject.quote(String.valueOf(e.getMessage())) + ",\"link\":" + org.json.JSONObject.quote(link) + "}"; }
+            String j = json;
+            runOnUiThread(() -> tellLink(j));
+        }).start();
+    }
+
+    private void tellLink(String json) {
+        synchronized (MainActivity.class) { pending = json; }
+        // страница взяла ответ — он больше не ждёт; не загрузилась — возьмёт сама (takeLink)
+        web.evaluateJavascript("window.rmPush&&window.rmLinkReady?(rmPush('link'," + json + "),1):0", r -> {
+            if ("1".equals(r)) synchronized (MainActivity.class) { if (json.equals(pending)) pending = null; }
+        });
     }
 
     // или — или: окно приложения на экране — кружка и текста поверх экрана нет

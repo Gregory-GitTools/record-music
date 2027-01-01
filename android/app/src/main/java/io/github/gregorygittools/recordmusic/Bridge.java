@@ -44,6 +44,21 @@ final class Bridge {
     @JavascriptInterface public void openFile() {
         if (ctx instanceof MainActivity) hub.main.post(() -> ((MainActivity) ctx).openFile());
     }
+    /** плейлист по ссылке: прочитать список песен, ответ — rmPush("link", …) (окно приложения) */
+    @JavascriptInterface public void readLink(String link) {
+        if (ctx instanceof MainActivity) hub.main.post(() -> ((MainActivity) ctx).readLink(link));
+    }
+    /** ссылка на плейлист из буфера обмена → readLink; нет ссылки — "" */
+    @JavascriptInterface public String pasteLink() {
+        android.content.ClipboardManager cb = (android.content.ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
+        android.content.ClipData c = cb == null ? null : cb.getPrimaryClip();
+        String link = c == null || c.getItemCount() == 0 ? null : Links.find(String.valueOf(c.getItemAt(0).coerceToText(ctx)));
+        if (link == null) return "";
+        readLink(link);
+        return link;
+    }
+    /** ответ про плейлист, пришедший до того, как страница загрузилась (поделились — приложение только открылось) */
+    @JavascriptInterface public String takeLink() { return MainActivity.takeLink(); }
     @JavascriptInterface public void openAccess() { hub.openAccess(); }
     /** «Поделиться»: выбор, куда отправить (мессенджер, почта…) */
     @JavascriptInterface public void share(String text) {
