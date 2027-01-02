@@ -49,6 +49,7 @@ final class Voice {
     private final AudioManager am;
     private TextToSpeech tts;
     private boolean ttsReady;
+    private volatile List<android.speech.tts.Voice> known;
     private String sig = "";
     private boolean own; // реплики своим голосом (Piper) — без подмены голосом телефона
     private final List<Long> times = new ArrayList<>();
@@ -110,10 +111,15 @@ final class Voice {
         hub.main.post(this::tts);
         if (!ttsReady) return "null"; // ещё неизвестно
         try {
-            Set<android.speech.tts.Voice> all = tts.getVoices();
-            if (all == null) return out.toString();
-            List<android.speech.tts.Voice> list = new ArrayList<>(all);
-            list.sort((a, b) -> a.getName().compareTo(b.getName()));
+            // движок отдаёт сотни голосов долго — список берётся один раз
+            List<android.speech.tts.Voice> list = known;
+            if (list == null) {
+                Set<android.speech.tts.Voice> all = tts.getVoices();
+                if (all == null) return out.toString();
+                list = new ArrayList<>(all);
+                list.sort((a, b) -> a.getName().compareTo(b.getName()));
+                known = list;
+            }
             for (android.speech.tts.Voice v : list) {
                 if (!v.getLocale().getLanguage().equals(new Locale(lang).getLanguage())) continue;
                 if (v.getFeatures() != null && v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) continue;

@@ -30,14 +30,18 @@ export function piperVoices(lang) {
   return c ? [{ id: "piper:" + c.id, name }] : [];
 }
 
-// голоса телефона: [{ id: "tts:<имя>", name }] — список даёт Android; пока движок речи не готов — null
+// голоса телефона: [{ id: "tts:<имя>", name }] — список даёт Android; пока движок речи не готов — null.
+// Android отвечает долго (~0,1 с на язык) — список запоминается, пока телефон не скажет «голоса сменились»
+const phoneKnown = {};
+rm.on("voices", () => { for (const k in phoneKnown) delete phoneKnown[k]; });
 export function phoneVoices(lang) {
+  if (lang in phoneKnown) return phoneKnown[lang];
   let list = [];
   try { list = JSON.parse(rm.call("ttsVoices", lang) || "[]"); } catch { /* нет телефона */ }
   if (!list) return null;
   // «…-language» — тот же обычный голос; у голоса из сети есть такой же без сети — берём его
   list = list.filter((v) => !/-language$/.test(v.name) && !(v.network && list.some((x) => !x.network && x.name === v.name.replace(/-network$/, "-local"))));
-  return list.map((v, i) => ({ id: "tts:" + v.name, name: `Голос ${i + 1}${v.network ? " (сеть)" : ""}` }));
+  return (phoneKnown[lang] = list.map((v, i) => ({ id: "tts:" + v.name, name: `Голос ${i + 1}${v.network ? " (сеть)" : ""}` })));
 }
 
 // голос для языка перевода: выбранный для этого языка — или обычный голос телефона, а нет у телефона
