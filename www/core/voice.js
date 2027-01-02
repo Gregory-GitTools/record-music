@@ -2,7 +2,8 @@
 // Когда читать, решает телефон (Voice.java) по секунде плеера — и при погасшем экране. Отсюда ему уходят
 // «реплики» (секунда + текст), а для голосов Piper — готовый звук каждой реплики (WAV)
 import * as rm from "./bridge.js";
-import { VOICES, COUNTRY, synth, wav } from "./voice-piper.js";
+import { VOICES, COUNTRY, synth, wav, toLoad } from "./voice-piper.js";
+export { toLoad };
 
 export const SAMPLE = "Проверка голоса. Так будет звучать перевод.";
 const SAMPLES = {
@@ -58,12 +59,12 @@ async function base64(blob) {
   return btoa(s);
 }
 
-// проба голоса из настроек (кнопка «Проба»)
+// проба голоса из настроек (кнопка «Проба», выбор голоса в окне «Языки»); onStatus(текст, доля скачанного)
 export async function sample(set, onStatus, lang = set.to) {
   const v = { ...rm.DEFAULTS.voice, ...set.voice, id: voiceId(set, lang) };
   const text = SAMPLES[lang] || SAMPLE;
   if (v.id.startsWith("piper:")) {
-    const clip = await synth(text, v.id.slice(6), (f, what) => onStatus?.(`Скачиваю голос (${what}) — ${Math.round(f * 100)}%`));
+    const clip = await synth(text, v.id.slice(6), (f, what) => onStatus?.(`Скачиваю голос (${what}) — ${Math.round(f * 100)}%`, f));
     onStatus?.("");
     rm.call("voicePlay", await base64(wav(clip)));
   } else rm.call("voiceSay", text, lang);

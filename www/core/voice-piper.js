@@ -4,7 +4,7 @@
 // большое — через model() (core/storage.js): видно и удаляется в настройках. Голоса Piper 1.5 (Денис, Дмитрий)
 // считают звуки по своему словарю со слитными гласными («aɪ») — поэтому номера звуков считаются здесь, по
 // словарю голоса (как piper1-gpl, phoneme_ids.py), а не внутри piper-wasm
-import { model, cacheGet, cacheSet } from "./files.js";
+import { model, cacheGet, cacheSet, cached } from "./files.js";
 
 const HF = "https://huggingface.co/rhasspy/piper-voices/resolve/main/";
 const ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
@@ -43,6 +43,12 @@ const nameOf = (id) => VOICES.find((v) => v.id === id)?.name || (countryOf(id) ?
 const speakerOf = (id, config) => config.speaker_id_map?.[COUNTRY[countryOf(id)]?.speaker] ?? 0;
 export const VOICE_MB = 63, ENGINE_MB = 30; // голос и общая часть (движок и произношение) — для подписи до загрузки
 const pathOf = (id) => { const [lang, name, q] = id.split("-"); return `${HF}${lang.split("_")[0]}/${lang}/${name}/${q}/${id}.onnx`; };
+
+// сколько МБ осталось скачать для голоса: 0 — он уже на телефоне (окно «Языки» — справа у голоса)
+export async function toLoad(id) {
+  const [voice, eng] = await Promise.all([cached(pathOf(id)), cached(`${ORT}ort-wasm-simd-threaded.wasm`)]);
+  return (voice ? 0 : VOICE_MB) + (eng ? 0 : ENGINE_MB);
+}
 
 let ort = null, ortLoading = null, phon = null;
 const voices = new Map(); // id → { session, config }

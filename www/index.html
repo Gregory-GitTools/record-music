@@ -86,8 +86,8 @@
       <div class="opt"><span data-i="link">Плейлист по ссылке</span><button class="chip" id="pl-paste" data-i="in">Вставить</button></div>
       <div id="pl-lists"></div>
       <div class="opt lib-data"><span data-i="db">Данные <b id="lib-size"></b></span><button class="btn small" id="lib-clear" data-i="trash"></button><span class="lib-where" id="lib-where"></span></div>
-      <div class="opt"><span data-i="group">Группировка</span><select id="lib-group"><option value="title">Композиция</option><option value="artist">Исполнитель</option><option value="album">Альбом</option></select></div>
-      <div class="lib-find"><input type="search" id="lib-q" placeholder="Поиск" enterkeyhint="search"></div>
+      <div class="opt"><span data-i="group"><span class="lbl">Группировка</span></span><select id="lib-group"><option value="title">Композиция</option><option value="artist">Исполнитель</option><option value="album">Альбом</option></select><button class="fold closed" id="lib-fold"><svg viewBox="0 0 24 24"><path d="M5 8h14l-7 9z"/></svg></button></div>
+      <div class="lib-find"><input type="search" id="lib-q" placeholder="Поиск" enterkeyhint="search"><button class="btn small" id="lib-q-clear"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
       <div class="lib-list" id="lib-list"></div>
     </div>
   </div>
@@ -134,7 +134,9 @@
     </ol>
   </div>
   <div class="sheet page" id="langs" hidden>
-    <div class="sheet-head"><span>Языки</span><button class="btn" data-back><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><button class="fold" id="langs-fold"><svg viewBox="0 0 24 24"><path d="M5 8h14l-7 9z"/></svg></button></div>
+    <div class="sheet-head"><span>Языки</span><button class="btn" data-back><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><button class="fold" id="langs-fold"><svg viewBox="0 0 24 24"><path d="M5 8h14l-7 9z"/></svg></button>
+      <!-- где лежат скачанные голоса и переводы; одним файлом — на другой телефон -->
+      <div class="head-row"><span class="lib-where" id="langs-where"></span><span class="chips"><button class="chip" id="pack-out" data-i="out">Выгрузить</button><button class="chip" id="pack-in" data-i="in">Загрузить</button></span></div></div>
     <div id="langs-list"></div>
   </div>
   <div class="toast" id="toast" hidden></div>

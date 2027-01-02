@@ -44,6 +44,16 @@ final class Bridge {
     @JavascriptInterface public void openFile() {
         if (ctx instanceof MainActivity) hub.main.post(() -> ((MainActivity) ctx).openFile());
     }
+    /** голоса и переводы в файл и из файла (окно «Языки»): большой файл — кусками base64; файл выбран — rmPush("file", {pack}) */
+    @JavascriptInterface public void packSave(String name) {
+        if (ctx instanceof MainActivity) hub.main.post(() -> ((MainActivity) ctx).packSave(name));
+    }
+    @JavascriptInterface public void packOpen() {
+        if (ctx instanceof MainActivity) hub.main.post(() -> ((MainActivity) ctx).packOpen());
+    }
+    @JavascriptInterface public boolean packWrite(String b64) { return MainActivity.packWrite(b64); }
+    @JavascriptInterface public String packRead(int max) { return MainActivity.packRead(max); }
+    @JavascriptInterface public void packClose() { MainActivity.packClose(); }
     /** плейлист по ссылке: прочитать список песен, ответ — rmPush("link", …) (окно приложения) */
     @JavascriptInterface public void readLink(String link) {
         if (ctx instanceof MainActivity) hub.main.post(() -> ((MainActivity) ctx).readLink(link));

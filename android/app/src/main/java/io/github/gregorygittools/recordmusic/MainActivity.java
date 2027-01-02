@@ -113,7 +113,7 @@ public class MainActivity extends Activity {
     }
 
     // ---- файл библиотеки: выгрузить / загрузить (Android спрашивает, где) ----
-    private static final int SAVE = 7, OPEN = 8;
+    private static final int SAVE = 7, OPEN = 8, PACK_SAVE = 9, PACK_OPEN = 10;
     private String toSave;
 
     void saveFile(String name, String text) {
@@ -128,13 +128,59 @@ public class MainActivity extends Activity {
                 .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("*/*"), OPEN);
     }
 
+    // ---- голоса и переводы: файл на сотни МБ — окно пишет и читает его кусками (Bridge.packWrite / packRead) ----
+    private static java.io.OutputStream packOut;
+    private static java.io.InputStream packIn;
+
+    void packSave(String name) {
+        startActivityForResult(new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("application/octet-stream")
+                .putExtra(android.content.Intent.EXTRA_TITLE, name), PACK_SAVE);
+    }
+
+    void packOpen() {
+        startActivityForResult(new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("*/*"), PACK_OPEN);
+    }
+
+    static synchronized boolean packWrite(String b64) {
+        if (packOut == null) return false;
+        try { packOut.write(android.util.Base64.decode(b64, android.util.Base64.DEFAULT)); return true; }
+        catch (java.io.IOException e) { packClose(); return false; }
+    }
+
+    /** следующие max байт (меньше — конец файла) base64; "" — файл кончился */
+    static synchronized String packRead(int max) {
+        if (packIn == null) return "";
+        try {
+            byte[] buf = new byte[max];
+            int got = 0;
+            for (int n; got < max && (n = packIn.read(buf, got, max - got)) > 0; ) got += n;
+            return got == 0 ? "" : android.util.Base64.encodeToString(buf, 0, got, android.util.Base64.NO_WRAP);
+        } catch (java.io.IOException e) { packClose(); return ""; }
+    }
+
+    static synchronized void packClose() {
+        try { if (packOut != null) packOut.close(); } catch (java.io.IOException ignored) { }
+        try { if (packIn != null) packIn.close(); } catch (java.io.IOException ignored) { }
+        packOut = null;
+        packIn = null;
+    }
+
     @Override
     protected void onActivityResult(int code, int result, android.content.Intent data) {
         super.onActivityResult(code, result, data);
         android.net.Uri uri = data == null ? null : data.getData();
         if (result != RESULT_OK || uri == null) { toSave = null; return; }
         try {
-            if (code == SAVE && toSave != null) {
+            if (code == PACK_SAVE || code == PACK_OPEN) {
+                packClose();
+                synchronized (MainActivity.class) {
+                    if (code == PACK_SAVE) packOut = new java.io.BufferedOutputStream(getContentResolver().openOutputStream(uri, "wt"), 1 << 20);
+                    else packIn = new java.io.BufferedInputStream(getContentResolver().openInputStream(uri), 1 << 20);
+                }
+                tellFile(code == PACK_SAVE ? "{\"pack\":\"write\"}" : "{\"pack\":\"read\"}");
+            } else if (code == SAVE && toSave != null) {
                 try (java.io.OutputStream o = getContentResolver().openOutputStream(uri, "wt")) { o.write(toSave.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
                 toSave = null;
                 tellFile("{\"saved\":true}");

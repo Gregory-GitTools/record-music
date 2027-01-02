@@ -7,7 +7,8 @@ import * as lib from "./library.js";
 import { songOf } from "./lyrics.js";
 import { lineEl, paint } from "./karaoke.js";
 import { langName } from "./translate/translate.js";
-import { piperVoices, phoneVoices, voiceId, sample, createVoice } from "./voice.js";
+import { piperVoices, phoneVoices, voiceId, sample, createVoice, toLoad } from "./voice.js";
+import { packExport, packImport } from "./files.js";
 
 const $ = (id) => document.getElementById(id);
 // языки, для которых есть перевод (пары через английский на сайте моделей Atlas)
@@ -83,7 +84,11 @@ function tick() {
       rows[lastLine]?.classList.remove("now");
       if (lastLine >= 0) paint(rows[lastLine], song.lines[lastLine], Infinity);
       rows[i]?.classList.add("now");
-      rows[i]?.scrollIntoView({ block: "center", behavior: "smooth" });
+      // строка — в середину окна слов; не scrollIntoView: в WebView он двигает и открытые настройки
+      if (rows[i]) {
+        const L = $("lyrics"), r = rows[i].getBoundingClientRect(), lr = L.getBoundingClientRect();
+        L.scrollTo({ top: L.scrollTop + r.top - lr.top - (L.clientHeight - r.height) / 2, behavior: "smooth" });
+      }
       lastLine = i;
     }
     if (i >= 0) paint(rows[i], song.lines[i], now);
@@ -150,7 +155,7 @@ const sayLang = () => song.sayLang || song.set.to;
 function voicesOf(lang) {
   const phone = phoneVoices(lang), own = piperVoices(lang), groups = [];
   if (phone === null || phone.length) groups.push({ label: "Телефон", items: [{ id: "tts:", name: "Обычный" }, ...(phone || [])] });
-  if (own.length) groups.push({ label: lang === "ru" ? "Свои — скачать ~95 МБ" : "Свой — скачать ~95 МБ", items: own });
+  if (own.length) groups.push({ label: lang === "ru" ? "Свои" : "Свой", items: own });
   return groups;
 }
 const voiceName = (lang) => voicesOf(lang).flatMap((g) => g.items).find((x) => x.id === voiceId(song.set, lang))?.name || "Обычный";
@@ -159,14 +164,14 @@ function voiceList() {
   $("voice-btn").firstChild.textContent = `${cap(langName(lang))} - ${voiceName(lang)}`;
   if (!$("langs").hidden) markLangs();
 }
-const langFold = (() => { try { return JSON.parse(localStorage.getItem("rm-fold-langs")) || {}; } catch { return {}; } })();
+// группы открываются свернутыми (окно «Языки», группы библиотеки); справа вверху — развернуть / свернуть все
+const langFold = {};
 function foldLang(sec, closed) {
   langFold[sec.dataset.lang] = closed;
   sec.querySelector(".sec").classList.toggle("closed", closed);
   sec.querySelector(".fold").classList.toggle("closed", closed);
   const all = [...$("langs-list").children];
   $("langs-fold").classList.toggle("closed", all.every((x) => langFold[x.dataset.lang]));
-  localStorage.setItem("rm-fold-langs", JSON.stringify(langFold));
 }
 function drawLangs() {
   const cur = sayLang();
@@ -192,8 +197,10 @@ function drawLangs() {
         const it = document.createElement("button");
         it.className = "pick-item";
         it.dataset.id = x.id;
-        it.textContent = x.name;
-        it.onclick = () => { setVoice({ by: { ...voiceSet().by, [lang]: x.id } }); };
+        // справа, у края — сколько скачать (свой голос ещё не на телефоне) или сколько уже скачано
+        const size = document.createElement("i");
+        it.append(Object.assign(document.createElement("span"), { textContent: x.name }), size);
+        it.onclick = () => pickVoice(lang, x.id, size);
         body.append(it);
       }
     }
@@ -201,8 +208,25 @@ function drawLangs() {
     secs.push(sec);
   }
   $("langs-list").replaceChildren(...secs);
-  for (const sec of secs) foldLang(sec, langFold[sec.dataset.lang] ?? sec.dataset.lang !== cur);
+  for (const sec of secs) foldLang(sec, true);
   markLangs();
+  sizes();
+}
+// сколько скачать своим голосам: скачали один — у остальных меньше (движок общий)
+function sizes() {
+  for (const it of $("langs-list").querySelectorAll('.pick-item[data-id^="piper:"]')) {
+    toLoad(it.dataset.id.slice(6)).then((mb) => { const i = it.lastChild; if (!/%$/.test(i.textContent)) i.textContent = mb ? `${mb} МБ` : ""; });
+  }
+}
+// голос выбран — сразу звучит (свой — сначала скачивается, проценты — справа у голоса)
+async function pickVoice(lang, id, size) {
+  const s = setVoice({ by: { ...voiceSet().by, [lang]: id } });
+  if (!rm.isApp) return toast("Голос — в приложении на телефоне");
+  try {
+    await sample(s, (t, f) => { size.textContent = f == null ? "" : `${Math.round(f * 100)}%`; }, lang);
+    size.textContent = "";
+  } catch (e) { size.textContent = ""; toast(`Голос не загрузился: ${e.message}`); }
+  sizes();
 }
 // выбранный голос каждого языка — белым
 function markLangs() {
@@ -216,6 +240,24 @@ $("langs-fold").onclick = () => {
   const secs = [...$("langs-list").children], closed = !secs.every((x) => langFold[x.dataset.lang]);
   for (const sec of secs) foldLang(sec, closed);
 };
+// скачанные голоса и переводы: где лежат; выгрузить / загрузить одним файлом (files.js, MainActivity pack…)
+$("langs-where").textContent = rm.isApp ? "/data/data/io.github.gregorygittools.recordmusic/app_webview/Default/Service Worker/CacheStorage" : "Браузер: Cache Storage";
+$("pack-out").onclick = () => (rm.isApp ? rm.call("packSave", "record-music-voices.rmpack") : toast("Файл — в приложении на телефоне"));
+$("pack-in").onclick = () => (rm.isApp ? rm.call("packOpen") : toast("Файл — в приложении на телефоне"));
+rm.on("file", async (f) => {
+  if (!f?.pack) return;
+  try {
+    if (f.pack === "write") {
+      const n = await packExport((b) => rm.call("packWrite", b), (x) => toast(`Выгружаю голоса и переводы — ${Math.round(x * 100)}%`));
+      toast(`Выгружено файлов: ${n}`);
+    } else {
+      const n = await packImport((max) => rm.call("packRead", max), (k) => toast(`Загружаю голоса и переводы — файл ${k}`));
+      toast(`Загружено файлов: ${n}`);
+      sizes();
+    }
+  } catch (e) { toast(`Файл: ${e.message}`); }
+  finally { rm.call("packClose"); }
+});
 rm.on("voices", () => { voiceList(); if (!$("langs").hidden) drawLangs(); });
 
 $("von").onchange = () => {
@@ -420,7 +462,8 @@ function openPick(sel, b) {
   const h = Math.min(m.scrollHeight, innerHeight * 0.6);
   const top = r.bottom + h + 8 < innerHeight ? r.bottom + 2 : Math.max(8, r.top - h - 2);
   Object.assign(m.style, { maxHeight: h + "px", top: top + "px" });
-  m.querySelector(".on")?.scrollIntoView({ block: "center" });
+  const on = m.querySelector(".on");
+  if (on) m.scrollTop = on.offsetTop - (h - on.offsetHeight) / 2;
 }
 function closePick() { $("pick-menu")?.remove(); }
 document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".pick-menu, .pick")) closePick(); });
@@ -464,7 +507,7 @@ async function renderLib() {
 }
 
 // список библиотеки: поиск по любому признаку (песня, исполнитель, альбом, плейлист, слова) и группы
-let libAll = [], libGroup = localStorage.getItem("rm-lib-group") || "artist";
+let libAll = [], libGroup = localStorage.getItem("rm-lib-group") || "artist", libOpen = new Set(), libNames = [];
 if (!["title", "artist", "album"].includes(libGroup)) libGroup = "artist";
 $("lib-group").value = libGroup;
 const titleOf = (s) => s.title || s.found.song?.title || "";
@@ -483,17 +526,25 @@ function drawLib() {
     (groups.get(g) || groups.set(g, []).get(g)).push(s);
   }
   const out = [], order = [];
+  libNames = [...groups.keys()].filter(Boolean).sort((a, b) => a.localeCompare(b));
   for (const g of [...groups.keys()].sort((a, b) => a.localeCompare(b))) {
+    const open = !g || !!q || libOpen.has(g);
     if (g) {
-      // заголовок группы: количество — в столбике значка перевода, левее урны
+      // заголовок группы: количество — в столбике значка перевода, свернуть — в столбике урны
       const h = document.createElement("div");
       h.className = "lib-group";
-      h.append(Object.assign(document.createElement("span"), { textContent: g }), Object.assign(document.createElement("i"), { textContent: groups.get(g).length }));
+      const fold = document.createElement("button");
+      fold.className = "fold" + (open ? "" : " closed");
+      fold.append(svg("M5 8h14l-7 9z"));
+      h.append(Object.assign(document.createElement("span"), { textContent: g }), Object.assign(document.createElement("i"), { textContent: groups.get(g).length }), fold);
+      h.onclick = () => { if (libOpen.has(g)) libOpen.delete(g); else libOpen.add(g); $("lib-list").style.minHeight = ""; drawLib(); };
       out.push(h);
     }
-    for (const s of groups.get(g)) { order.push(s); out.push(libRow(s, order)); }
+    for (const s of groups.get(g)) { order.push(s); if (open) out.push(libRow(s, order)); }
   }
   $("lib-list").replaceChildren(...out);
+  $("lib-fold").classList.toggle("closed", !q && libNames.every((g) => !libOpen.has(g)));
+  $("lib-fold").classList.toggle("off", !libNames.length || !!q);
 }
 // песня — две строки: «Композиция - Альбом», ниже исполнитель; справа значок перевода и урна.
 // Касание — играет она и дальше по списку (libqueue.js)
@@ -520,7 +571,23 @@ function libRow(s, order) {
   row.append(name, tr, del);
   return row;
 }
-$("lib-q").oninput = () => { $("lib-list").style.minHeight = ""; drawLib(); };
+$("lib-q").oninput = () => { $("lib-list").style.minHeight = ""; drawLib(); findUp(); };
+$("lib-q-clear").onclick = () => { $("lib-q").value = ""; $("lib-q").oninput(); };
+$("lib-fold").onclick = (e) => {
+  e.stopPropagation();
+  if (libNames.every((g) => libOpen.has(g))) libOpen.clear(); else libNames.forEach((g) => libOpen.add(g));
+  $("lib-list").style.minHeight = "";
+  drawLib();
+};
+// поиск — под заголовок настроек: найденное видно над клавиатурой
+function findUp() {
+  if (document.activeElement !== $("lib-q")) return;
+  const sh = $("sheet"), top = sh.querySelector(".sheet-head").getBoundingClientRect().bottom;
+  $("lib-list").style.minHeight = sh.clientHeight + "px";
+  sh.scrollTop += $("lib-q").parentElement.getBoundingClientRect().top - top;
+}
+$("lib-q").addEventListener("focus", () => setTimeout(findUp, 50));
+visualViewport?.addEventListener("resize", findUp);
 $("lib-group").onchange = () => { libGroup = $("lib-group").value; localStorage.setItem("rm-lib-group", libGroup); $("lib-list").style.minHeight = ""; drawLib(); };
 const libDone = () => { rm.tell({ what: "library" }); };
 $("lib-out").onclick = async () => {
@@ -651,7 +718,7 @@ function openSheet(id, btn) {
   $(id).hidden = false;
   $(btn).classList.add("on");
 }
-$("settings-btn").onclick = () => { openSheet("sheet", "settings-btn"); $("lib-list").style.minHeight = ""; if (!$("sheet").hidden) renderLib(); };
+$("settings-btn").onclick = () => { openSheet("sheet", "settings-btn"); $("lib-list").style.minHeight = ""; libOpen.clear(); if (!$("sheet").hidden) renderLib(); };
 for (const b of document.querySelectorAll("[data-close]")) b.onclick = closeSheets;
 // описание и установка — поверх настроек; крестик — обратно в настройки
 const page = (id) => { closePick(); $(id).hidden = false; };

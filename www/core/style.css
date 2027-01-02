@@ -205,3 +205,21 @@ button, select { font: inherit; color: inherit; }
 .lang-voices { padding-left: 24px; }
 .lang-voices .pick-item { border-top: 1px solid var(--line); }
 #fold-all { width: 52px; height: var(--button); margin-left: 0; }
+/* голос — название слева, справа у края — сколько скачать (или проценты загрузки) */
+.lang-voices .pick-item { display: flex; align-items: center; gap: 8px; }
+.lang-voices .pick-item > span { flex: 1; min-width: 0; }
+.lang-voices .pick-item > i { flex: none; font-style: normal; font-size: 15px; color: var(--label); font-variant-numeric: tabular-nums; }
+/* шапка «Языки»: вторая строка — где лежат голоса и переводы, выгрузить / загрузить */
+#langs > .sheet-head { flex-wrap: wrap; }
+.head-row { order: 10; flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 0 0 8px; font-size: 16px; text-transform: none; letter-spacing: 0; }
+.head-row .lib-where { order: 2; }
+/* группы библиотеки: свернуть — в столбике урны */
+.lib-group { cursor: pointer; }
+.lib-group .fold { width: var(--small); height: var(--small); margin: 0; }
+.fold.off { opacity: 0.4; pointer-events: none; }
+/* крестик поиска — как все крестики: кнопка 44 px, линиями */
+.lib-find { gap: 8px; }
+.lib-find input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+/* «Группировка»: свернуть / развернуть все — над столбиком «свернуть» групп; узко — подпись с многоточием */
+#lib-fold { width: var(--small); margin-left: 0; }
+.opt > span:first-child > .lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
