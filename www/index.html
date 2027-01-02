@@ -51,9 +51,9 @@
 
   <div class="sheet" id="sheet" hidden>
     <div class="sheet-head"><span>Настройки</span><button class="btn" id="reset" title="По умолчанию"><svg viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v3.5H8"/></svg></button><button class="btn" id="sheet-close" data-close><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><button class="fold" id="fold-all"><svg viewBox="0 0 24 24"><path d="M5 8h14l-7 9z"/></svg></button></div>
-    <div class="opt"><span data-i="app">Record Music <b id="app-ver"></b></span><button class="btn small" id="about-btn" data-i="book"></button></div>
-    <div class="opt" id="upd-row" hidden><span data-i="down">Установить</span><button class="chip upd" id="upd"></button><button class="btn small" id="howto-btn" data-i="info"></button></div>
-    <div class="opt"><span data-i="share">Поделиться</span><button class="chip" id="share" data-i="send">Отправить</button><i class="gap-btn"></i></div>
+    <div class="opt"><span data-i="app">Record Music <b id="app-ver"></b></span><button class="chip upd" id="upd" hidden></button></div>
+    <div class="opt"><span data-i="down">Установить</span><span class="chips"><button class="btn small" id="howto-btn" data-i="info"></button><button class="btn small" id="about-btn" data-i="book"></button></span></div>
+    <div class="opt"><span data-i="share">Поделиться</span><button class="chip" id="share" data-i="send">Отправить</button></div>
     <div id="get-sec">
       <div class="sheet-sub"><button class="fold" data-fold="get-players"><svg viewBox="0 0 24 24"><path d="M5 8h14l-7 9z"/></svg></button><span data-i="player">Плеер</span></div>
       <div class="players sec" id="get-players"></div>
@@ -62,20 +62,21 @@
     <div class="sec" id="text-sec">
       <div class="opt"><span data-i="from">Язык оригинала</span><select id="from"></select></div>
       <div class="opt"><span data-i="tr">Перевод</span><select id="to"></select></div>
+      <div class="opt"><span data-i="bubble">Размер нотки</span><span class="step"><button class="btn small" id="bubble-minus"></button><b id="bubble"></b><button class="btn small" id="bubble-plus"></button></span></div>
       <div class="opt"><span data-i="size">Размер</span><span class="step"><button class="btn small" id="size-minus"></button><b id="size"></b><button class="btn small" id="size-plus"></button></span></div>
       <div class="opt by-show"><span data-i="place">Место</span><select id="spot"><option value="near">У нотки</option><option value="top">Вверху</option><option value="middle">В центре</option><option value="bottom">Внизу</option><option value="right">Справа</option><option value="left">Слева</option></select></div>
-      <div class="opt by-show"><span data-i="shade">Подложка</span><span class="shades" id="shade"><button data-shade="1"></button><button data-shade="2"></button><button data-shade="3"></button><button data-shade="4"></button><button data-shade="5"></button></span></div>
+      <div class="opt by-show"><span data-i="shade">Подложка</span><span class="shades" id="shade"><button data-shade="5"></button><button data-shade="4"></button><button data-shade="3"></button><button data-shade="2"></button><button data-shade="1"></button></span></div>
       <div class="opt"><span data-i="shift">Сдвиг текста</span><span class="step"><button class="btn small" id="shift-minus"></button><b id="shift"></b><button class="btn small" id="shift-plus"></button></span></div>
       <div class="opt" id="quiet-row" hidden><span data-i="bell">Предупреждение в шторке</span><button class="btn small" id="quiet"></button></div>
     </div>
     <div class="sheet-sub"><button class="fold" data-fold="voice-sec"><svg viewBox="0 0 24 24"><path d="M5 8h14l-7 9z"/></svg></button><label class="head-check"><input type="checkbox" id="von"><span data-i="read">Голос перевода</span></label></div>
     <div class="sec" id="voice-sec">
-      <div class="opt"><span data-i="voice">Голос</span><select id="voice"></select></div>
+      <div class="opt"><span data-i="voice">Голос</span><button class="pick" id="voice-btn"><span></span><svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg></button></div>
       <div class="opt"><span data-i="pitch">Тембр</span><span class="step"><button class="btn small" id="pitch-minus"></button><b id="pitch"></b><button class="btn small" id="pitch-plus"></button></span></div>
       <div class="opt"><span data-i="rate">Скорость</span><span class="step"><button class="btn small" id="rate-minus"></button><b id="rate"></b><button class="btn small" id="rate-plus"></button></span></div>
       <div class="opt"><span data-i="vol">Громкость</span><span class="step"><button class="btn small" id="vol-minus"></button><b id="vol"></b><button class="btn small" id="vol-plus"></button></span></div>
       <label class="opt check"><span data-i="dim">Приглушить под переводом</span><input type="checkbox" id="dim"></label>
-      <div class="opt"><span data-i="when">Когда</span><span class="chips"><button class="chip" data-when="pause">В паузы</button><button class="chip" data-when="start">Сразу</button></span></div>
+      <label class="opt check"><span data-i="when">Перевод в паузу</span><input type="checkbox" id="when"></label>
       <div class="opt"><span id="voice-state"></span><button class="chip" id="sample" data-i="sample">Проба</button></div>
     </div>
     <div class="sheet-sub"><button class="fold" data-fold="lib-sec"><svg viewBox="0 0 24 24"><path d="M5 8h14l-7 9z"/></svg></button><span data-i="lib">Библиотека</span></div>
@@ -128,8 +129,13 @@
       <li>Android 13 и новее не даёт доступ к уведомлениям приложению не из Google Play: Настройки → Приложения → Record Music → ⋮ справа вверху → «Разрешить доступ к настройкам с ограниченным доступом».</li>
       <li>«Доступ к музыке» — Record Music в списке «Доступ к уведомлениям»: так видно, что играет.</li>
       <li>Нотка поверх экрана — «Поверх других приложений» → разрешить.</li>
-      <li>Чтобы убрать предупреждение Android в шторке — «Предупреждение в шторке» в настройках (специальные возможности).</li>
+      <li>Чтобы убрать предупреждение Android в шторке — «Предупреждение в шторке» в настройках (специальные возможности). Там Record Music бледная, пока не сделан пункт 1 («Разрешить доступ к настройкам с ограниченным доступом»).</li>
+      <li>В шторке второе окно Record Music всегда можно смахнуть — останется только плеер.</li>
     </ol>
+  </div>
+  <div class="sheet page" id="langs" hidden>
+    <div class="sheet-head"><span>Языки</span><button class="btn" data-back><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><button class="fold" id="langs-fold"><svg viewBox="0 0 24 24"><path d="M5 8h14l-7 9z"/></svg></button></div>
+    <div id="langs-list"></div>
   </div>
   <div class="toast" id="toast" hidden></div>
   <script type="module" src="core/app.js"></script>

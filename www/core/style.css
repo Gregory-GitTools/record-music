@@ -104,13 +104,17 @@ button, select { font: inherit; color: inherit; }
   position: fixed; inset: 0; z-index: 20; overflow-y: auto; scrollbar-gutter: stable;
   padding: 6px max(12px, calc((100vw - 760px) / 2)) 20px; background: var(--panel); /* экран машины широкий: подпись и кнопка не разъезжаются */
 }
+/* заголовок окна всегда виден */
+.sheet > .sheet-head { position: sticky; top: -6px; z-index: 3; margin: -6px 0 0; padding-top: 6px; background: var(--panel); }
 .sheet-head { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 400; letter-spacing: 0.05em; text-transform: uppercase; color: var(--label); }
 #settings-btn { position: relative; }
 #settings-btn .dot { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--sung, #6aa9ff); box-shadow: 0 0 0 2px var(--bg); }
 #app-ver { font-weight: 400; color: var(--text); margin-left: 6px; }
-/* «Последняя» и «Отправить» — одной ширины, друг под другом; справа — столбик кнопок (книжка, «i», пусто) */
-.chip.upd, #share { flex: none; width: calc(var(--pick) - var(--small) - 8px); padding: 0 4px; justify-content: center; }
-.gap-btn { flex: none; width: var(--small); }
+/* «Последняя» и «Отправить» — одной ширины, у правого края */
+.chip.upd, #share { flex: none; width: 124px; padding: 0 4px; justify-content: center; }
+#app-ver { white-space: nowrap; }
+/* голос «Русский - Руслан» — в полтора раза шире списков, подпись «Голос» остаётся */
+#voice-btn { width: calc(var(--pick) * 1.5); max-width: calc(100% - 104px); }
 #share { gap: 2px; }
 #share > svg { width: 21px; height: 21px; }
 .chip.upd.new { background: var(--active); box-shadow: inset 0 0 0 1px var(--btn); color: var(--text); }
@@ -187,15 +191,17 @@ button, select { font: inherit; color: inherit; }
 }
 .sheet-head > span { flex: 1; }
 /* свернуть / развернуть все разделы — справа в заголовке настроек */
-/* подложка — 5 квадратиков от светлой до тёмной, без рамки; выбранный — с белой точкой */
+/* подложка — 5 квадратиков от тёмной до светлой, без рамки */
 .shades { flex: none; width: var(--pick); display: flex; justify-content: space-between; }
-.shades > button { width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius); cursor: pointer; display: grid; place-items: center; }
-.shades > button:nth-child(1) { background: #8c8c96; }
-.shades > button:nth-child(2) { background: #6c6c75; }
-.shades > button:nth-child(3) { background: #4e4e56; }
-.shades > button:nth-child(4) { background: #36363d; }
-.shades > button:nth-child(5) { background: #0e0e10; }
-.shades > button.on::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--text); }
-/* колокольчик предупреждения — крупнее (130 %) */
-#quiet > svg { width: 31px; height: 31px; }
+.shades > button { width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius); cursor: pointer; background-size: 100%; }
+.shades > button:nth-child(1) { background-color: #0e0e10; }
+.shades > button:nth-child(2) { background-color: #36363d; }
+.shades > button:nth-child(3) { background-color: #4e4e56; }
+.shades > button:nth-child(4) { background-color: #6c6c75; }
+.shades > button:nth-child(5) { background-color: #8c8c96; }
+/* выбранный — галочкой, как у остальных галочек */
+.shades > button.on { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5.5 12.5l4 4 9-9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+/* окно «Языки»: голоса под языком — с отступом */
+.lang-voices { padding-left: 24px; }
+.lang-voices .pick-item { border-top: 1px solid var(--line); }
 #fold-all { width: 52px; height: var(--button); margin-left: 0; }

@@ -6,6 +6,7 @@ import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.media.PlaybackParams;
+import android.media.audiofx.LoudnessEnhancer;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
@@ -59,6 +60,8 @@ final class Voice {
     private final ArrayDeque<File> queue = new ArrayDeque<>();
     private MediaPlayer player;
     private AudioFocusRequest focus;
+    private int session;
+    private LoudnessEnhancer boost;
 
     private Voice(Context ctx) {
         this.ctx = ctx;
@@ -135,7 +138,8 @@ final class Voice {
         tts.setPitch((float) v.optDouble("pitch", 1));
         tts.setSpeechRate((float) v.optDouble("rate", 1));
         Bundle p = new Bundle();
-        p.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, (float) v.optDouble("volume", 1));
+        p.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, (float) Math.min(1, v.optDouble("volume", 1)));
+        p.putInt(TextToSpeech.Engine.KEY_PARAM_SESSION_ID, session(v));
         // отстаёт больше чем на две реплики — старые не дочитывать: перевод должен идти рядом с песней
         int mode = pending >= 2 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD;
         if (mode == TextToSpeech.QUEUE_FLUSH) pending = 0;
@@ -155,9 +159,10 @@ final class Voice {
         MediaPlayer mp = new MediaPlayer();
         try {
             mp.setAudioAttributes(attrs());
+            mp.setAudioSessionId(session(v));
             mp.setDataSource(f.getPath());
             mp.prepare();
-            float vol = (float) v.optDouble("volume", 1);
+            float vol = (float) Math.min(1, v.optDouble("volume", 1));
             mp.setVolume(vol, vol);
             mp.setPlaybackParams(new PlaybackParams().setPitch((float) v.optDouble("pitch", 1)).setSpeed((float) v.optDouble("rate", 1)));
         } catch (IOException | RuntimeException e) {
@@ -173,6 +178,19 @@ final class Voice {
             if (next != null) play(next); else release();
         });
         mp.start();
+    }
+
+    // громкость выше 100 % (до 130 %: песня бывает громкой) — усилитель на своём аудиосеансе голоса,
+    // один и для голоса телефона, и для Piper
+    private int session(JSONObject v) {
+        double vol = v.optDouble("volume", 1);
+        if (session == 0) session = am.generateAudioSessionId();
+        try {
+            if (boost == null) boost = new LoudnessEnhancer(session);
+            boost.setTargetGain(vol > 1 ? (int) Math.round(2000 * Math.log10(vol)) : 0);
+            boost.setEnabled(vol > 1);
+        } catch (RuntimeException e) { boost = null; }
+        return session;
     }
 
     // ---- приглушить музыку на время реплики ----

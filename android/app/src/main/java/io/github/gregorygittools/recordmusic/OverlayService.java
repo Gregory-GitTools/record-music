@@ -191,10 +191,10 @@ public class OverlayService extends Service {
     @SuppressLint("ClickableViewAccessibility")
     private void addBubble() {
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        int size = Math.round(48 * dm.density);
+        int size = Math.round(bubbleDp() * dm.density);
         bubble = new ImageView(this);
         bubble.setImageResource(R.drawable.ic_note_line);
-        int pad = Math.round(6 * dm.density); // значок — как в кнопке окна: на 12 dp меньше кнопки
+        int pad = size / 8; // значок — как в кнопке окна: три четверти кружка
         bubble.setPadding(pad, pad, pad, pad);
         bubble.setContentDescription("Играть");
         // координаты — от угла экрана (как у окна текста): текст у нотки знает, где она
@@ -402,8 +402,21 @@ public class OverlayService extends Service {
         trashWm = null;
     }
 
+    // «Размер нотки» в настройках, dp
+    private int bubbleDp() {
+        try { return Math.max(40, Math.min(120, new JSONObject(hub.settings()).optInt("bubble", 64))); } catch (JSONException e) { return 64; }
+    }
+
     private void refresh() {
         paintBubble();
+        if (bubble != null && bubbleLp != null) {
+            int size = Math.round(bubbleDp() * getResources().getDisplayMetrics().density);
+            if (size != bubbleLp.width) {
+                bubbleLp.width = bubbleLp.height = size;
+                bubble.setPadding(size / 8, size / 8, size / 8, size / 8);
+                if (bubble.isAttachedToWindow()) { toEdge(); wm.updateViewLayout(bubble, bubbleLp); tellBubble(); }
+            }
+        }
         // панель — заново, только когда в ней что-то поменялось (песня, играет / пауза, текст показан)
         String[] song = song();
         boolean playing = hub.now()[1] == 1;

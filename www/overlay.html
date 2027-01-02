@@ -33,7 +33,7 @@
     /* название и его перевод — одного размера со строками песни; перевод — шрифтом перевода (karaoke.css .tr) */
     #head { font-size: var(--size); line-height: 1.15; font-weight: 700; color: #fff; text-shadow: var(--outline); margin-bottom: 6px; }
     #head .hname { display: block; }
-    #head .htr { display: block; font-weight: 500; color: var(--tr-color); }
+    #head .htr { display: inline; font-weight: 500; color: var(--tr-color); }
     #head:empty { display: none; }
     .cur { min-height: 1px; }
   </style>
@@ -56,7 +56,7 @@
     window.rmBubble = (x, y, size) => { nb = { x, y, size }; place(); };
     try { const w = (window.RM?.bubble() || "").split(",").map(Number); if (w.length === 3) nb = { x: w[0], y: w[1], size: w[2] }; } catch { /* браузер */ }
 
-    // исполнитель и песня, под ней перевод названия — над текстом 5 с, когда песня сменилась, и всю паузу;
+    // исполнитель, под ним песня · перевод названия (как в окне приложения) — над текстом 5 с, когда песня сменилась, и всю паузу;
     // перевод названия пришёл, пока видно, — дописывается
     let headSig = "";
     function drawHead(on) {
@@ -66,8 +66,10 @@
       if (sig === headSig) return;
       headSig = sig;
       if (!on) return head.replaceChildren();
-      head.replaceChildren(Object.assign(document.createElement("span"), { className: "hname", textContent: [st.artist, st.title].filter(Boolean).join(" — ") }));
-      if (tr) head.append(Object.assign(document.createElement("span"), { className: "htr", textContent: tr }));
+      const el = (cls, text) => Object.assign(document.createElement("span"), { className: cls, textContent: text });
+      const line = el("hname", st.title);
+      if (tr) line.append(" · ", el("htr", tr));
+      head.replaceChildren(...(st.artist ? [el("hname", st.artist)] : []), line);
     }
     function showHead() { headOff = Date.now() + 5000; }
     function title() {

@@ -14,6 +14,7 @@ export const DEFAULTS = {
   spot: "near", // место текста поверх экрана: near (у нотки) | top | middle | bottom | left | right; прежнее place не берётся
   tr: true, // перевод под строкой
   to: "ru", // язык перевода (app.js TO)
+  bubble: 64, // размер нотки на рабочем столе, dp
   shade: 3, // тёмная подложка под текстом: 0 — нет, 1…5 — светлее…темнее
   pin: null, // { title, artist, duration } — текст этой песни, пока играет −1 (минусовка)
   shift: {}, // сдвиг текста по песням, с: { "artist|title": 0.5 }

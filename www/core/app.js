@@ -119,6 +119,7 @@ function renderSheet() {
   const shade = rm.shadeLevel(s.shade);
   for (const b of $("shade").children) b.classList.toggle("on", +b.dataset.shade === shade);
   $("size").textContent = s.size;
+  $("bubble").textContent = s.bubble;
   const sh = song.shift();
   $("shift").textContent = `${sh > 0 ? "+" : ""}${sh.toLocaleString("ru")} с`;
   $("to").value = s.tr ? s.to : "";
@@ -129,7 +130,7 @@ function renderSheet() {
   $("von").checked = v.on;
   $("voice-sec").classList.toggle("off", !v.on);
   $("dim").checked = v.dim;
-  for (const b of document.querySelectorAll("[data-when]")) b.classList.toggle("on", v.when === b.dataset.when);
+  $("when").checked = v.when !== "start";
   const num = (x) => x.toLocaleString("ru", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   $("pitch").textContent = num(v.pitch);
   $("rate").textContent = num(v.rate);
@@ -143,34 +144,80 @@ const voiceSet = () => ({ ...rm.DEFAULTS.voice, ...song.set.voice });
 const setVoice = (patch) => rm.setSettings({ voice: { ...voiceSet(), ...patch } });
 const clamp = (x, a, b) => Math.round(Math.min(b, Math.max(a, x)) * 10) / 10;
 
-// выбор голоса — свой для каждого языка перевода: голоса телефона и свои (Piper)
-let listed = "";
-function voiceList() {
-  const to = song.sayLang || song.set.to, phone = phoneVoices(to) ?? [], own = piperVoices(to);
-  const hasPhone = phone.length > 0 || phoneVoices(to) === null;
-  const sig = [to, hasPhone, ...phone.map((x) => x.id), ...own.map((x) => x.id)].join(",");
-  if (sig !== listed) {
-    listed = sig;
-    const groups = [];
-    if (hasPhone) {
-      const g = document.createElement("optgroup");
-      g.label = "Телефон";
-      g.append(new Option("Обычный", "tts:"), ...phone.map((x) => new Option(x.name, x.id)));
-      groups.push(g);
-    }
-    if (own.length) {
-      const g = document.createElement("optgroup");
-      g.label = to === "ru" ? "Свои — скачать ~95 МБ" : "Свой — скачать ~95 МБ";
-      g.append(...own.map((x) => new Option(x.name, x.id)));
-      groups.push(g);
-    }
-    $("voice").replaceChildren(...groups);
-  }
-  $("voice").value = voiceId(song.set, to);
+// голос — свой для каждого языка: окно «Языки», в нём языки группами (сверху — язык голоса сейчас), под ними голоса
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const sayLang = () => song.sayLang || song.set.to;
+function voicesOf(lang) {
+  const phone = phoneVoices(lang), own = piperVoices(lang), groups = [];
+  if (phone === null || phone.length) groups.push({ label: "Телефон", items: [{ id: "tts:", name: "Обычный" }, ...(phone || [])] });
+  if (own.length) groups.push({ label: lang === "ru" ? "Свои — скачать ~95 МБ" : "Свой — скачать ~95 МБ", items: own });
+  return groups;
 }
-rm.on("voices", () => { listed = ""; voiceList(); });
+const voiceName = (lang) => voicesOf(lang).flatMap((g) => g.items).find((x) => x.id === voiceId(song.set, lang))?.name || "Обычный";
+function voiceList() {
+  const lang = sayLang();
+  $("voice-btn").firstChild.textContent = `${cap(langName(lang))} - ${voiceName(lang)}`;
+  if (!$("langs").hidden) markLangs();
+}
+const langFold = (() => { try { return JSON.parse(localStorage.getItem("rm-fold-langs")) || {}; } catch { return {}; } })();
+function foldLang(sec, closed) {
+  langFold[sec.dataset.lang] = closed;
+  sec.querySelector(".sec").classList.toggle("closed", closed);
+  sec.querySelector(".fold").classList.toggle("closed", closed);
+  const all = [...$("langs-list").children];
+  $("langs-fold").classList.toggle("closed", all.every((x) => langFold[x.dataset.lang]));
+  localStorage.setItem("rm-fold-langs", JSON.stringify(langFold));
+}
+function drawLangs() {
+  const cur = sayLang();
+  const rest = [...new Set([...TO, ...FROM])].filter((c) => c !== cur).sort((a, b) => langName(a).localeCompare(langName(b), "ru"));
+  const secs = [];
+  for (const lang of [cur, ...rest]) {
+    const groups = voicesOf(lang);
+    if (!groups.length) continue; // у этого языка голосов нет
+    const sec = document.createElement("div");
+    sec.dataset.lang = lang;
+    const head = document.createElement("div");
+    head.className = "sheet-sub";
+    const fold = document.createElement("button");
+    fold.className = "fold";
+    fold.append(svg("M5 8h14l-7 9z"));
+    head.append(fold, Object.assign(document.createElement("span"), { textContent: cap(langName(lang)) }));
+    head.onclick = () => foldLang(sec, !langFold[lang]);
+    const body = document.createElement("div");
+    body.className = "sec lang-voices";
+    for (const g of groups) {
+      body.append(Object.assign(document.createElement("div"), { className: "pick-group", textContent: g.label }));
+      for (const x of g.items) {
+        const it = document.createElement("button");
+        it.className = "pick-item";
+        it.dataset.id = x.id;
+        it.textContent = x.name;
+        it.onclick = () => { setVoice({ by: { ...voiceSet().by, [lang]: x.id } }); };
+        body.append(it);
+      }
+    }
+    sec.append(head, body);
+    secs.push(sec);
+  }
+  $("langs-list").replaceChildren(...secs);
+  for (const sec of secs) foldLang(sec, langFold[sec.dataset.lang] ?? sec.dataset.lang !== cur);
+  markLangs();
+}
+// выбранный голос каждого языка — белым
+function markLangs() {
+  for (const sec of $("langs-list").children) {
+    const id = voiceId(song.set, sec.dataset.lang);
+    for (const it of sec.querySelectorAll(".pick-item")) it.classList.toggle("on", it.dataset.id === id);
+  }
+}
+$("voice-btn").onclick = () => { closePick(); $("langs").hidden = false; drawLangs(); };
+$("langs-fold").onclick = () => {
+  const secs = [...$("langs-list").children], closed = !secs.every((x) => langFold[x.dataset.lang]);
+  for (const sec of secs) foldLang(sec, closed);
+};
+rm.on("voices", () => { voiceList(); if (!$("langs").hidden) drawLangs(); });
 
-$("voice").onchange = () => setVoice({ by: { ...voiceSet().by, [song.sayLang || song.set.to]: $("voice").value } });
 $("von").onchange = () => {
   const on = $("von").checked;
   setVoice({ on });
@@ -178,13 +225,15 @@ $("von").onchange = () => {
   if (on && rm.isApp && !rm.call("overlayOn")) { rm.call("overlay", true); setTimeout(render, 400); }
 };
 $("dim").onchange = () => setVoice({ dim: $("dim").checked });
-for (const b of document.querySelectorAll("[data-when]")) b.onclick = () => setVoice({ when: b.dataset.when });
+// «Перевод в паузу»: галочка — в паузы, снята — сразу, как строка началась
+$("when").onchange = () => setVoice({ when: $("when").checked ? "pause" : "start" });
 $("pitch-minus").onclick = () => setVoice({ pitch: clamp(voiceSet().pitch - 0.1, 0.5, 2) });
 $("pitch-plus").onclick = () => setVoice({ pitch: clamp(voiceSet().pitch + 0.1, 0.5, 2) });
 $("rate-minus").onclick = () => setVoice({ rate: clamp(voiceSet().rate - 0.1, 0.5, 2) });
 $("rate-plus").onclick = () => setVoice({ rate: clamp(voiceSet().rate + 0.1, 0.5, 2) });
 // громкость голоса — от 1 % («бубнит» под музыку): внизу шаги мельче
-const VOLUMES = [0.01, 0.02, 0.03, 0.05, 0.07, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
+// выше 100 % — усиление (Voice.java): песня бывает громкой
+const VOLUMES = [0.01, 0.02, 0.03, 0.05, 0.07, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3];
 const volStep = (d) => {
   const v = voiceSet().volume;
   const i = d > 0 ? VOLUMES.findIndex((x) => x > v + 1e-6) : VOLUMES.findLastIndex((x) => x < v - 1e-6);
@@ -254,6 +303,8 @@ $("reset").onclick = () => {
   rm.setSettings(structuredClone(rest));
   toast("Настройки — по умолчанию");
 };
+$("bubble-minus").onclick = () => rm.setSettings({ bubble: Math.max(40, song.set.bubble - 4) });
+$("bubble-plus").onclick = () => rm.setSettings({ bubble: Math.min(120, song.set.bubble + 4) });
 $("size-minus").onclick = () => rm.setSettings({ size: Math.max(14, song.set.size - 2) });
 $("size-plus").onclick = () => rm.setSettings({ size: Math.min(48, song.set.size + 2) });
 $("shift-minus").onclick = () => perSong("shift", Math.round((song.shift() - 0.5) * 10) / 10);
@@ -299,6 +350,7 @@ const ICONS = {
   book: "M12 6.5C10 5 7 4.5 3.5 5v14c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5v14",
   info: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 11v6M12 7.5v.5",
   chev: "M7 10l5 5 5-5",
+  bubble: "M11 16.5V4h6v3.5h-6M11 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0M15 20h6",
   again: "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",
 };
 const svg = (d) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.innerHTML = `<path d="${d}"/>`; return s; };
@@ -362,9 +414,12 @@ function openPick(sel, b) {
   }
   document.body.append(m);
   // под кнопкой, а не хватает места внизу — над ней; ширина — как у кнопки
-  const r = b.getBoundingClientRect(), h = Math.min(m.scrollHeight, innerHeight * 0.6);
+  // в полтора раза шире кнопки, правым краем по ней
+  const r = b.getBoundingClientRect(), w = Math.min(innerWidth - 16, r.width * 1.5);
+  Object.assign(m.style, { width: w + "px", left: Math.max(8, r.right - w) + "px" });
+  const h = Math.min(m.scrollHeight, innerHeight * 0.6);
   const top = r.bottom + h + 8 < innerHeight ? r.bottom + 2 : Math.max(8, r.top - h - 2);
-  Object.assign(m.style, { left: r.left + "px", width: r.width + "px", maxHeight: h + "px", top: top + "px" });
+  Object.assign(m.style, { maxHeight: h + "px", top: top + "px" });
   m.querySelector(".on")?.scrollIntoView({ block: "center" });
 }
 function closePick() { $("pick-menu")?.remove(); }
@@ -568,7 +623,7 @@ function renderPlayers() {
 // ---------- обновление приложения (Updater.java: выпуски на GitHub) ----------
 function renderUpdate(u) {
   if (!u?.now) return;
-  $("upd-row").hidden = false;
+  $("upd").hidden = false;
   $("app-ver").textContent = u.now;
   const pct = u.size ? Math.round((u.got / u.size) * 100) : 0;
   $("upd").textContent = {
